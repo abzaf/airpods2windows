@@ -75,4 +75,3 @@ A spike answers one question: **can my own code make the AirPods connect to this
 - `BluetoothSetServiceState` (Win32 fallback, installs/removes the A2DP driver): https://learn.microsoft.com/en-us/windows/win32/api/bluetoothapis/nf-bluetoothapis-bluetoothsetservicestate
 - easy-handoff (Rust tray app doing exactly this; documents that `KSPROPERTY_ONESHOT_RECONNECT`/`DISCONNECT` on `KSPROPSETID_BtAudio` is what Windows' own Connect button sends): https://github.com/tattsun/easy-handoff
 - AirPodsDesktop (C++ reference implementation): https://github.com/SpriteOvO/AirPodsDesktop
-
