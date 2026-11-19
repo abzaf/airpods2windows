@@ -198,6 +198,57 @@ the spec gives no exact numerical deadline beyond a few seconds.
 | iPhone paused: reconnect behavior | NOT RUN | |
 | Not paired: clear instruction to pair first | NOT RUN | |
 
+## HFP-first experiment
+
+Implemented as `spike.exe connect-hfp-first ADDRESS`; hardware trials are NOT RUN.
+The updated source compiled successfully on 2026-11-18 using the installed
+Visual Studio 2026 Build Tools x64 environment with `/std:c++20 /EHsc /W4 /utf-8`;
+MSVC reported no warnings. This confirms compilation, not hardware behavior.
+The subsequent cleanup also compiled without warnings using the same flags.
+It extracted capture-first requests, centralized COM error formatting, made
+render/capture inspection best effort, and moved argument validation ahead of
+COM initialization. Invalid-input runtime checks for that build were blocked by
+Windows Device Guard; they have not been verified. Hardware checks remain pending.
+The hypothesis is that requesting capture reconnect before playback may avoid
+the observed 21–23-second delay. Capture lookup uses the selected Bluetooth
+address's container ID and all endpoint states, just like render lookup.
+The program sends the same topology-based reconnect property through capture
+endpoints, then immediately through render endpoints, without waiting for capture
+activation. A capture failure does not prevent playback requests; capture success
+alone cannot complete the command. The existing 30-second watchdog still applies.
+
+This tests a proxy for HFP initiation, not proof that Windows sent an HFP request.
+The [related report](https://community.intel.com/t/bt-headset-20-seconds-connection-delay-in-intel-bluetooth-24-40-11-1-on-ax211/143583/1)
+used a hook in Windows' connection flow, which is different from this experiment.
+The inspected RFCOMM device reports healthy, but that does not establish that HFP
+was requested. Record the Bluetooth radio's own driver/version separately.
+
+1. Build with the README command. Run `endpoints ADDRESS` and retain its output.
+2. Before each pull, confirm AirPods are awake, disconnected from Windows, and
+   playing from the iPhone. An already-active render endpoint invalidates a trial.
+3. Alternate `connect ADDRESS` and `connect-hfp-first ADDRESS` for three trials
+   each. Start timing at process launch and retain the complete trace.
+4. Record each capture/render request's duration and HRESULT, time until render
+   activation, and separately time until laptop audio is audible. Use consistent
+   laptop playback and do not manually change the output destination.
+5. After each pull, verify stereo playback; then test microphone operation so
+   opening a recording application cannot influence the initial connection timing.
+6. Run `disconnect ADDRESS`, start iPhone playback, and verify reclamation before
+   the next trial. Record any intervention, reboot, or re-pairing.
+7. Require three consecutive experimental cycles with audible laptop playback
+   within five seconds and successful release/reclamation. Repeat closed-case,
+   out-of-range, and paused-iPhone checks; retain their errors and timings.
+
+| Trial | Command | Capture requests / HRESULTs | Render requests / HRESULTs | Render active ms | Audible ms | Stereo / mic | Release / iPhone |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1–3 each | Baseline / HFP-first | NOT RUN | NOT RUN | | | | |
+
+Missing capture endpoints or rejected capture requests mean the proposed mechanism
+was not successfully exercised. Accepted requests with the same long delay do
+not validate the workaround and do not disprove the broader HFP hypothesis.
+Record radio/driver versions and investigate HFP initialization before adding
+another workaround. No Bluetooth settings or driver changes are part of this test.
+
 ## Conclusions and language decision
 
 - Reconnect support on this hardware: observed in five contributor-reported

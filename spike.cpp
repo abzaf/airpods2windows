@@ -229,7 +229,69 @@ void request(IMMDeviceEnumerator* enumerator, IMMDevice* endpoint, bool connect,
     trace.mark(L"IKsControl::KsProperty begin");
     const auto propertyStatus = control->KsProperty(&property, sizeof(property), nullptr, 0, &returned);
     trace.mark(L"IKsControl::KsProperty returned");
+    std::wcout << L"KsProperty HRESULT 0x" << std::hex
+               << static_cast<unsigned long>(propertyStatus) << std::dec << L'\n' << std::flush;
     check_hresult(propertyStatus);
+}
+
+void printError(const wchar_t* stage, const winrt::hresult_error& error) {
+    std::wcerr << stage << L" HRESULT 0x" << std::hex
+               << static_cast<unsigned long>(error.code().value) << std::dec
+               << L": " << error.message().c_str() << L'\n';
+}
+
+// Inspection is diagnostic: its failure must not prevent reconnect requests.
+void inspectEndpoints(const std::vector<ComPtr<IMMDevice>>& devices,
+                      const wchar_t* stage, bool warnIfActive = false) {
+    try {
+        printEndpoints(devices);
+        if (warnIfActive && active(devices))
+            std::wcout << L"WARNING: Playback already active; this is not a valid reconnect timing trial.\n" << std::flush;
+    } catch (const winrt::hresult_error& error) {
+        printError(stage, error);
+    }
+}
+
+// Capture acceptance is diagnostic only; the caller separately requires a
+// render request to succeed. Each failed endpoint leaves the others testable.
+bool requestEndpoints(IMMDeviceEnumerator* enumerator,
+                      const std::vector<ComPtr<IMMDevice>>& devices,
+                      const wchar_t* direction, bool connect, Trace& trace) {
+    bool accepted = false;
+    size_t index = 0;
+    for (const auto& endpoint : devices) {
+        std::wcout << std::dec << direction << L" request " << ++index
+                   << L"/" << devices.size() << L'\n' << std::flush;
+        try {
+            LPWSTR id = nullptr;
+            check_hresult(endpoint->GetId(&id));
+            std::wcout << L"  ID: " << id << L'\n' << std::flush;
+            CoTaskMemFree(id);
+            request(enumerator, endpoint.Get(), connect, trace);
+            accepted = true;
+        } catch (const winrt::hresult_error& error) {
+            trace.mark(L"Endpoint request failed");
+            printError((std::wstring(direction) + L" request").c_str(), error);
+        }
+    }
+    return accepted;
+}
+
+// Request capture first, but never wait for its activation before playback.
+void requestCaptureFirst(IMMDeviceEnumerator* enumerator, const GUID& target, Trace& trace) {
+    trace.mark(L"Capture endpoint lookup begin");
+    std::vector<ComPtr<IMMDevice>> capture;
+    try {
+        capture = endpoints(enumerator, target, eCapture);
+        trace.mark(L"Capture endpoint lookup complete");
+    } catch (const winrt::hresult_error& error) {
+        printError(L"Capture lookup", error);
+    }
+    inspectEndpoints(capture, L"Capture inspection");
+    if (capture.empty())
+        std::wcout << L"No matching capture endpoints available; continuing with playback.\n" << std::flush;
+    else if (!requestEndpoints(enumerator, capture, L"Capture", true, trace))
+        std::wcout << L"No capture request accepted; continuing with playback.\n" << std::flush;
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -240,20 +302,21 @@ int wmain(int argc, wchar_t** argv) {
         return 1;
     }
     if (argc != 2 && argc != 3) {
-        std::wcerr << L"Usage: spike.exe list | endpoints ADDRESS | connect ADDRESS | disconnect ADDRESS | toggle ADDRESS\n";
+        std::wcerr << L"Usage: spike.exe list | endpoints ADDRESS | connect ADDRESS | connect-hfp-first ADDRESS | disconnect ADDRESS | toggle ADDRESS\n";
         return 1;
     }
     const auto started = Clock::now();
-    Deadline deadline;
-    Trace trace(started);
     try {
+        const std::wstring command = argv[1];
+        if (command != L"list" && command != L"endpoints" && command != L"connect" && command != L"connect-hfp-first" && command != L"disconnect" && command != L"toggle")
+            throw std::runtime_error("Unknown command.");
+        if ((command == L"list") != (argc == 2)) throw std::runtime_error("Invalid argument count.");
+        const auto target = command == L"list" ? 0ULL : address(argv[2]);
+        Deadline deadline;
+        Trace trace(started);
         trace.mark(L"COM initialization begin");
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         trace.mark(L"COM initialization complete");
-        const std::wstring command = argv[1];
-        if (command != L"list" && command != L"endpoints" && command != L"connect" && command != L"disconnect" && command != L"toggle")
-            throw std::runtime_error("Unknown command.");
-        if ((command == L"list") != (argc == 2)) throw std::runtime_error("Invalid argument count.");
         trace.mark(L"Paired-device enumeration begin");
         auto devices = paired();
         trace.mark(L"Paired-device enumeration complete");
@@ -264,7 +327,6 @@ int wmain(int argc, wchar_t** argv) {
             if (devices.empty()) std::wcout << L"No paired classic Bluetooth devices found.\n";
             return 0;
         }
-        auto target = address(argv[2]);
         bool found = false;
         for (const auto& device : devices) if (device.Address.ullLong == target) found = true;
         if (!found) throw std::runtime_error("Target is not paired/remembered. Pair it in Windows Settings first.");
@@ -281,20 +343,15 @@ int wmain(int argc, wchar_t** argv) {
         trace.mark(L"Audio endpoint lookup complete");
         std::wcout << std::dec << L"Matching render endpoints: " << audio.size() << L'\n' << std::flush;
         if (audio.empty()) throw std::runtime_error("No matching render endpoint. Check pairing and the audio driver.");
-        bool connect = command == L"connect" || (command == L"toggle" && !active(audio));
-        std::wcout << (connect ? L"Requesting reconnect...\n" : L"Requesting disconnect...\n") << std::flush;
-        bool accepted = false;
-        size_t index = 0;
-        for (const auto& endpoint : audio) {
-            std::wcout << std::dec << L"Endpoint request " << ++index << L"/" << audio.size() << L'\n' << std::flush;
-            try { request(enumerator.Get(), endpoint.Get(), connect, trace); accepted = true; }
-            catch (const winrt::hresult_error& error) {
-                trace.mark(L"Endpoint request failed");
-                std::wcerr << L"Endpoint request HRESULT 0x" << std::hex
-                           << static_cast<unsigned long>(error.code().value) << L": " << error.message().c_str() << L'\n';
-            }
+        const bool hfpFirst = command == L"connect-hfp-first";
+        const bool connect = command == L"connect" || hfpFirst || (command == L"toggle" && !active(audio));
+        if (hfpFirst) {
+            inspectEndpoints(audio, L"Render inspection", true);
+            requestCaptureFirst(enumerator.Get(), targetContainer, trace);
         }
-        if (!accepted) throw std::runtime_error("All endpoint requests failed.");
+        std::wcout << (connect ? L"Requesting reconnect...\n" : L"Requesting disconnect...\n") << std::flush;
+        if (!requestEndpoints(enumerator.Get(), audio, L"Render", connect, trace))
+            throw std::runtime_error("All render endpoint requests failed.");
         trace.mark(L"Endpoint-state polling begin");
         while (active(endpoints(enumerator.Get(), targetContainer)) != connect)
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -306,8 +363,7 @@ int wmain(int argc, wchar_t** argv) {
                                : L"Now start iPhone playback to verify reclamation.\n");
         return 0;
     } catch (const winrt::hresult_error& error) {
-        std::wcerr << L"FAIL HRESULT 0x" << std::hex << static_cast<unsigned long>(error.code().value)
-                   << L": " << error.message().c_str() << L'\n';
+        printError(L"FAIL", error);
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; }
     return 1;
 }
