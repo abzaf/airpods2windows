@@ -6,13 +6,13 @@ Read [the spike plan](spikePRD.md) for scope and acceptance checks, then
 [the spike notes](spike-notes.md) for API research and the hardware run record.
 
 The single-file [spike.cpp](spike.cpp) is a Windows-only C++20 console experiment.
-Compilation and hardware validation are pending; this workspace has no Windows
-compiler or SDK. Hotkey binding and the production language decision follow the
-spike.
+The source compiles with MSVC on Windows, including the HFP-first experiment.
+Repeatable five-second switching and remaining hardware acceptance checks are
+pending. Hotkey binding and the production language decision follow the spike.
 
 ## Build on Windows
 
-Install Visual Studio 2022 Build Tools with **Desktop development with C++**
+Install Visual Studio 2022 or newer Build Tools with **Desktop development with C++**
 and a recent Windows 10/11 SDK including C++/WinRT headers. In the **x64 Native
 Tools Command Prompt**, change to this repository and run:
 
@@ -21,14 +21,16 @@ cl /nologo /std:c++20 /EHsc /W4 /utf-8 spike.cpp /Fe:spike.exe
 spike.exe list
 ```
 
-This is the intended build command; it has not been verified in this Linux
-session. Library dependencies are declared in the source with `#pragma comment`.
+The source was compiled through WSL using the installed Visual Studio 2026
+Build Tools with these compiler flags. Library dependencies are declared in the
+source with `#pragma comment`.
 No third-party packages or project generator are needed.
 
 Use the 12-digit Bluetooth address printed by `list` (replace the example):
 
 ```bat
 spike.exe connect AABBCCDDEEFF
+spike.exe connect-hfp-first AABBCCDDEEFF
 spike.exe disconnect AABBCCDDEEFF
 spike.exe toggle AABBCCDDEEFF
 spike.exe endpoints AABBCCDDEEFF
@@ -43,6 +45,15 @@ endpoints, not an enumeration of every Bluetooth service or COM interface.
 Colon-separated and hyphen-separated addresses also work. Pair the AirPods in
 Windows Settings first. `toggle` disconnects if a matching render endpoint is
 active, and otherwise requests reconnect. Start iPhone playback after releasing.
+
+`connect-hfp-first` is an experimental comparison with `connect`. It enumerates
+the same container's microphone endpoints and requests reconnect on each before
+requesting playback, without waiting for microphone activation. Missing capture
+endpoints or rejected capture requests are logged and playback is still attempted.
+Only accepted render requests and observed render activation determine completion.
+Each request prints its direction, endpoint ID, timing stages, and property HRESULT.
+This may not trigger HFP in the same way as Windows' internal connection flow.
+Follow the comparison procedure in [spike-notes.md](spike-notes.md#hfp-first-experiment).
 
 Timing lines show total milliseconds since startup and milliseconds since the
 previous line. Each stage is flushed immediately; copy the entire output when
@@ -79,7 +90,16 @@ run the manual checks in [spike-notes.md](spike-notes.md).
   `IKsControl`. It submits the reconnect or disconnect property with the GET flag
   and no output payload. COM smart pointers release interfaces automatically;
   the topology's allocated device-ID string is freed explicitly.
-- `wmain` validates the command, confirms the address is paired, submits requests,
+- `requestEndpoints` labels each endpoint request and catches individual COM
+  failures so subsequent endpoints can still be attempted. Capture acceptance
+  does not count as render acceptance. The experimental command explicitly uses
+  `eCapture` before submitting the usual `eRender` requests; polling stays render-only.
+- `printError` formats COM errors consistently. `inspectEndpoints` makes endpoint
+  inspection best effort, so diagnostic failures do not stop reconnect attempts.
+- `requestCaptureFirst` contains capture lookup, inspection, and requests; it
+  returns without waiting for microphone activation.
+- `wmain` validates the command and address before initializing COM, confirms
+  the address is paired, submits requests,
   and polls endpoint state every 100 ms. It prints HRESULT diagnostics on driver
   errors and elapsed time on an observed state change. Explicit commands also
   allow testing each direction independently of the toggle heuristic.
