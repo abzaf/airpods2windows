@@ -38,7 +38,7 @@ Press a hotkey on the Windows laptop and the AirPods' audio switches between the
 **Constraints**
 
 - Windows 11 laptop, AirPods Pro 3, iPhone. AirPods already paired to both.
-- Language for the real project is decided *after* the spike (see spike notes).
+- Language for the real project is decided *after* the spike (see changelog).
 - The whole thing starts as a CLI script. Hotkey binding comes later and is just "run this command on keypress."
 
 **Known unknowns (what the spike must answer)**
@@ -58,7 +58,7 @@ A spike answers one question: **can my own code make the AirPods connect to this
 4. **Reproduce the call (1 hr).** Smallest possible program that sends the reconnect property to the AirPods' audio endpoint. Run it. Observe.
 5. **Verify (15 min).** Play audio on the laptop. Did the AirPods connect? Did audio actually route? Time it. Note errors.
 6. **Failure cases (20 min).** AirPods in the case; AirPods out of range; iPhone actively playing during the pull. Note what happens in each.
-7. **Spike notes (15 min).** Write `spike-notes.md`: what worked, what didn't, what I now know, what's still unknown, and my language choice for the real project with one sentence on why.
+7. **Record results (15 min).** Update `changelog.md`: what worked, what didn't, what I now know, what's still unknown, and my language choice for the real project with one sentence on why.
 
 **Exit criteria:** I can explain every line of the spike without looking at a chat, and I know whether the reconnect call works on my hardware.
 
