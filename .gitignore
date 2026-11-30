@@ -2,3 +2,7 @@
 /spike.obj
 /applePodsPro.exe
 /applePodsPro.obj
+/aap-driver/**/x64/
+/aap-driver/**/ARM64/
+/aap-driver/**/Debug/
+/aap-driver/**/Release/

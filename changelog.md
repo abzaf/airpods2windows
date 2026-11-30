@@ -19,15 +19,374 @@ for the original audio-switching acceptance checks.
 - GATT maintenance has not reached `Active` in the recorded AirPods trials;
   service inventory returned `Unreachable`. Audio connectivity and readable
   broadcasts do not establish GATT connectivity.
-- The contributor's latest logs confirm the AirPods classic identity is paired
-  to Windows and supported proximity advertisements can be decoded. Successful
-  new-device pairing through the custom pairing path remains unverified.
+- The contributor's latest logs confirm Classic discovery of the unpaired AirPods,
+  successful custom pairing, fresh pairing verification, and supported proximity
+  advertisement decoding.
 - Supported earbud reports contain left/right battery and state plus relayed case
   information. Separate encrypted case-style reports remain undecoded and
   unassociated. Battery estimates and state interpretation still need comparison
   with the iPhone; BLE ownership/rotation resolution is not implemented.
+- AAP listening-mode user-mode code and a bthecho-derived KMDF companion are now
+  present; driver Debug/x64 builds, test signing, and catalog generation now pass.
+  Driver installation, live mode notifications, and reconnect verification remain
+  pending.
 - Production language/layout and UI remain undecided. `brainstorm.txt` records
   human-maintained ideas and direction; those ideas are not implemented features.
+
+## 2026-11-30 — Handoff for the next session
+
+Continue from branch `feat/bluetooth-device-information`. Read `AGENTS.md`,
+`brainstorm.txt`, `spikePRD.md`, the root README, and current status above first.
+Human notes are included unchanged; agents must not edit `brainstorm.txt`.
+
+Current implementation is a self-contained Windows C++20 CLI. `--discover`
+accepts no address inputs, shows a live Classic unpaired-device list for 30
+seconds, then asks for selection and pairs before the separate BLE scan.
+Use `applePodsPro.exe 60 pods --discover` on Windows. The `60` controls only the
+post-pairing BLE scan. Classic discovery updates come from Windows device events,
+not arbitrary BLE advertisements. `--forget ADDRESS` trusts successful
+`BluetoothRemoveDevice` completion; its watchdog covers only that call.
+
+The selected Classic address is the parent identity for explicit, per-run BLE
+membership mappings. Reporting-side bits label verified member addresses left or
+right. Mapping ownership is not automatic, nothing is persisted, and encrypted
+case-style advertisers remain unassociated. Previously observed BLE addresses can
+rotate; do not hardcode them or label the Classic identity as a case hardware
+address. The latest 30-second watcher build passed MSVC `/W4`; a live empty-list
+run measured 30,088 ms. The contributor still needs to test live arrivals and
+pairing through that latest picker. Earlier discovery/custom pairing, forget,
+and audible audio reconnect were verified in contributor runs; detailed evidence
+and limitations are recorded below. Temporary validation harnesses were in `/tmp`
+and are not part of this checkpoint.
+
+Latest discussion explored future work, not an implemented or automatically
+authorized next feature: persist verified membership with provenance/timestamps;
+investigate retrieving identity-resolving and encryption keys over an authenticated
+AirPods control channel; resolve earbud address rotation with identity evidence;
+and separately validate encrypted case decoding/association. Research starting
+points: [LibrePods key handling](https://github.com/librepods-org/librepods/blob/main/linux/main.cpp)
+and [AirPods BLE identity research](https://github.com/stuffz/airpods/blob/main/docs/ble.md#keys-and-device-identity).
+These are reverse-engineered implementations, not proof on this Pro 3/Windows
+setup. AAP transport is still unverified on hardware. The companion driver sources
+are in `aap-driver/`; build/signing/package validation passed previously, but the
+driver is not installed and Secure Boot blocks the current test-signing route.
+No boot-policy, signing-policy, or driver-installation changes are authorized by
+this handoff. Cloud work can inspect/edit source; compilation and actual Bluetooth
+validation require a Windows environment and the physical AirPods/laptop.
+
+## 2026-11-30 — Live Classic discovery for 30 seconds
+
+At the contributor's request, replaced the blocking 10.24-second Classic Win32
+inquiry with a Classic `DeviceInformation.CreateWatcher` and a fixed 30-second
+observation window. The contributor clarified that the list should update live
+and pairing should wait for user selection. Added/Updated/Removed handlers maintain
+Windows endpoint objects under a shared-state mutex and reprint only changed
+snapshots. Choices require unpaired, pairable, present, disconnected devices and
+valid numeric addresses; ambiguous Windows identities for one address are excluded.
+The exact selected Windows ID is retained for the existing fresh pairing check.
+
+At window end, discovery updates are frozen, watcher shutdown is acknowledged
+within a separate five-second wait, and the final list is printed for selection.
+No pairing occurs during discovery. Auto-revokers, a stop scope guard, shared
+callback state, and a 45-second startup/stop watchdog bound callback lifetimes and
+blocked operations; no watchdog runs during the selection prompt. Early stops and
+callback errors fail explicitly. BLE advertisements do not identify Classic
+pairing candidates; the separate BLE scan still starts after selected-device
+pairing. README documents timing, live snapshots, and final numbering.
+
+Validation: MSVC x64 `/std:c++20 /EHsc /W4 /utf-8` build passed without warnings.
+A live Windows run completed discovery at 30,088 ms (30.71 seconds including
+process startup/shutdown), stopped cleanly, and printed the final empty list;
+no pairable unpaired devices were available, so no pairing or scan started.
+Paired-device listing and rejection of address lists with `--discover` passed.
+Whitespace checks passed for affected files. Live device arrival/name/presence
+updates, final selection/cancellation with nonempty results, and pairing through
+the new watcher picker remain contributor hardware checks.
+
+## 2026-11-30 — Discovery picker shows only new unpaired devices
+
+Changed Classic inquiry to request unknown devices only, with authenticated,
+remembered, and connected return flags disabled. The result picker also filters
+those three flags explicitly, preventing cached paired entries from appearing.
+The existing numbered prompt still requires the contributor to select a device
+before pairing; `0`/end-of-input cancels. Empty results report no new unpaired
+devices and return `1` without pairing or scanning. Existing paired-device listing
+and the default paired picker remain available. README documents the new filter.
+
+Validation: Windows MSVC x64 build passed with `/std:c++20 /EHsc /W4 /utf-8`
+without warnings. Live discovery completed in 10,366 ms and displayed one unknown
+device with remembered/authenticated/connected all false; the previously listed
+saved pairings did not appear. Selecting `0` canceled before pairing/scanning.
+`--list-devices` still passed. No device was paired or removed during validation.
+Whitespace checks passed for the affected files. Selecting and pairing the
+AirPods through this filtered picker remains a contributor hardware check.
+
+## 2026-11-30 — Discovery accepts no address inputs
+
+At the contributor's request, `--discover` now rejects positional BLE membership
+lists and exact-address scan filters before inquiry, pairing, or scanning. It
+continues to reject explicit `--device`/`--connect` targets. The intended initial
+pairing command is `applePodsPro.exe 60 pods --discover`: choose the Classic
+device, pair, then observe unknown BLE addresses and reporting sides. Supported
+unfiltered modes are `pods`, `all`, and `apple`. Discovery output no longer
+suggests supplying member addresses during discovery. Nearby BLE observations
+remain candidates; no automatic ownership or case-address association is inferred.
+Explicit membership/mapping remains available outside discovery mode.
+
+Validation: MSVC x64 `/std:c++20 /EHsc /W4 /utf-8` build passed without warnings.
+Windows CLI checks passed for rejected discovery member lists, exact-address
+filters, and explicit Classic targets. `60 pods --discover` completed inquiry
+and accepted selection cancellation, exiting `0` without pairing or scanning.
+Whitespace checks passed for the affected files. No device pairing was changed.
+
+## 2026-11-29 — Per-run Classic identity and earbud advertiser mapping
+
+The selected Classic address is now stored as `PairState::classicAddress` and
+shown as the parent AirPods set in the live merged output and final summary.
+Only user-supplied BLE members can acquire observed left/right roles, based on
+supported Pro 3 reports with consistent color. Two `std::map` containers keyed by
+numeric BLE address store reporting-side flags and observation times. Unseen or
+rejected members remain side unknown. An address reporting both sides is marked
+conflicting and blocked from further merged-state updates for that run; earlier
+accepted values retain their existing 15-second expiry. No persistence, automatic
+ownership inference, address-rotation resolution, or case-advertiser mapping is
+introduced. README includes the contributor's current addresses and hardware steps.
+
+Validation: the interrupted Windows MSVC x64 build completed successfully with
+`/std:c++20 /EHsc /W4 /utf-8` and no warnings. A temporary harness extracted the
+actual decoder, merge logic, and formatting from `applePodsPro.cpp`; GCC
+`-Wall -Wextra -Werror` with AddressSanitizer/UndefinedBehaviorSanitizer passed
+checks for explicit membership, parent/side output, unseen members, model/color
+rejection, direct-versus-relayed precedence, conflicting side rejection, freshness,
+unsupported payload exclusion, and per-run isolation. Leak detection was disabled
+for the sandbox environment. Live mapping with the AirPods remains a contributor
+hardware check; no device pairing or removal was changed during this validation.
+
+## 2026-11-29 — Contributor confirms discovery and initial pairing
+
+Contributor ran `applePodsPro.exe 60 pods --discover` after forgetting the AirPods.
+Classic inquiry completed in 10,375 ms and listed `F8D3F07868E6` with remembered,
+authenticated, and connected all false. Selection 3 resolved the exact Windows
+device ID, reporting `IsPaired=false; CanPair=true`. Custom ConfirmOnly pairing
+returned `Paired (0)`, ceremony HRESULT `0x0`, and fresh pairing was verified at
+1,782 ms into the pairing phase. This verifies the previously untested initial
+pairing path. No audio reconnect was requested.
+
+The scan received 258 packets with zero packet errors: 119 decoded reports
+(64 at `6CD3E52D5AFA`, reporting right; 55 at `7C4F7ED0E65C`, reporting left)
+and 139 unsupported reports (two `07 19 07` reports at the selected Classic
+address and 137 encrypted case-style `07 11 06` reports at `FE26BCAD5096`).
+The supported reports showed charging/in-ear transitions and relayed case battery
+around 100% while available; case battery became unknown in right reports while
+the earbuds were out. Some left reports relayed right in-ear=false while right
+reports indicated in-ear=true, reinforcing direct-report precedence for merging.
+Both final ear reports showed approximately 60% batteries, both charging/in-case,
+lid open, and lid counter 7 (earlier 6).
+
+The reporter-side field labels current BLE observations; it does not itself link
+them to the selected Classic identity. The contributor proposes using these
+observations for membership mappings. No mapping was implemented from this log.
+`F8D3F07868E6` is the Classic pair identity, not an established case address;
+`FE26BCAD5096` remains an unassociated encrypted advertiser. Physical ownership,
+case-advertiser membership, and address rotation require explicit verification.
+
+## 2026-11-29 — Report forget success without post-removal enumeration
+
+The contributor's forget log showed `BluetoothRemoveDevice returned 0`, followed
+by the old whole-function 30-second watchdog firing. Removal succeeded; the
+post-removal verification phase did not finish before the deadline. The exact
+blocked call was not instrumented.
+
+Removed the fresh association-enumeration verification loop from
+`forgetClassicDevice`. The watchdog now surrounds only `BluetoothRemoveDevice`
+and is stopped before its result is printed/handled. Return `0` reports
+"Windows pairing removed" and exits successfully; existing not-found/error
+handling remains. No pairing or removal was performed during this change's
+validation. MSVC x64 compilation with `/std:c++20 /EHsc /W4 /utf-8` passed
+without warnings, and whitespace checks passed for the affected files. README
+now describes the API-result-based success contract. Live removal with the
+revised path remains to be checked by the contributor.
+
+## 2026-11-29 — Classic discovery and Windows forget commands
+
+Added `applePodsPro.exe [scan arguments] --discover`: a Win32 Classic inquiry
+includes unknown and remembered devices, deduplicates by numeric address, and
+prints name/address plus remembered/authenticated/connected flags. A numbered
+selection feeds the existing fresh WinRT pairing check/custom pairing path before
+BLE scanning. Inquiry is configured for 10.24 seconds with a 30-second process
+watchdog; both search cleanup and the watchdog end before prompting. Cancellation
+has no pairing/scan effects. This does not map Classic identity to BLE advertisers
+or issue audio reconnect requests. Explicit address targets conflict with discovery.
+
+Added standalone `--forget CLASSIC_ADDRESS`, using `BluetoothRemoveDevice` and
+printing its direct Win32 return code. After success, fresh Windows association
+queries verify no remaining paired entry for up to five seconds; a separate
+30-second watchdog covers the whole operation. Not-found, API errors, and failed
+verification return `1`; watchdog expiry returns `2`. Conflicting arguments are
+rejected before removal. This removes the Windows association, not iPhone pairing
+or an AirPods factory reset. README documents commands, API behavior, and checks.
+
+Validation: Windows MSVC x64 build passed with `/std:c++20 /EHsc /W4 /utf-8`
+without warnings. Sixteen invalid CLI cases passed (missing/malformed/duplicate
+forget address, standalone conflicts, discovery conflicts/duplicates, invalid scan
+duration and pair-membership mode), without entering pairing/audio/removal phases.
+Paired-device listing passed. A live Classic inquiry completed in 10,318 ms,
+listing three remembered devices including AirPods at `F8D3F07868E6`; selecting
+`0` exited cleanly before pairing/scanning. These remembered results do not prove
+new-device discovery. No actual device was forgotten during agent validation.
+The contributor subsequently confirmed that `--forget` worked on hardware;
+the exact output and timing were not supplied. New-device discovery and pairing,
+empty discovery, end-of-input, repeated forget/not-found, and re-pairing still need
+manual hardware checks.
+
+### Contributor-provided audio and BLE observations
+
+Two supplied runs measured playback activation after 6,449 ms and 3,064 ms of
+audio preparation, respectively (initial pairing checks took about 184 ms and
+43 ms separately). The contributor confirmed audible laptop routing for the
+first run; audible timing was not measured, and routing for the second run was
+not explicitly confirmed. The second run's endpoint activation met five seconds,
+but this alone does not pass the audible switching acceptance check.
+
+During the second run the contributor removed/reinserted earbuds. Address
+`595C370CCF64` produced 48 supported reports: both in-ear in reports 1–22, left
+out/right in for 23–36, left in/right out for 37–39, and both in for 40–48.
+All reports identified the right reporting ear and included relayed left state;
+batteries remained approximately left 80%/right 70%, case battery unknown. The
+precise physical removal order and per-report latency were not recorded.
+Seven unsupported encrypted case-style reports came from `E5EAEE8C708F`; ownership
+remains unknown. Scan ended with zero packet errors. These observations do not
+establish an automatic identity mapping, validated case fields, or full repeatable
+audio release/reclamation cycles.
+
+## 2026-11-24 — Installation preparation: Secure Boot blocks test-signing route
+
+At the contributor's request to install the driver, rechecked the present AAP
+service. Windows returned `AAP Server`, status `OK`, with instance
+`BTHENUM\{74EC2172-0BAD-4D01-8F77-997B2BE0722A}_VID&0001004C_PID&2027\9&17E80901&0&F8D3F07868E6_C00000000`.
+This confirms the expected AAP service identity for classic address
+`F8D3F07868E6`; it does not yet confirm the live SDP PSM or mode notifications.
+
+Read `HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State`:
+`UEFISecureBootEnabled=1`. The Windows process is not elevated. The normal
+self-test-signed driver loading route requires resolving the Secure Boot/test-mode
+prerequisite first; no firmware changes or restart were attempted.
+
+Copied the four built package files to
+`C:\Users\abdul\Downloads\AirPodsAap-20261124-19363` and verified each file
+matches the workspace package by SHA-256. No certificate was imported, no package
+was staged in the Windows Driver Store, and no device binding or boot policy
+was changed. Installation and hardware AAP checks remain pending.
+
+## 2026-11-24 — SDK/WDK setup complete; driver builds and packaging pass
+
+Confirmed SDK `10.0.28000.0` headers (`um/windows.h`, `shared/sdkddkver.h`) and
+`um/x64/kernel32.lib` are now installed alongside the WDK/KMDF files. The prior
+installation blockers are resolved.
+
+Built both Debug/x64 projects with Visual Studio 2026 Build Tools using
+`/p:WindowsTargetPlatformVersion=10.0.28000.0 /p:WDKBuildFolder=10.0.28000.0`.
+The common library and `AirPodsAap.sys` compiled successfully. Packaging on the
+WSL UNC share failed when Inf2Cat looked for lowercased paths on its case-sensitive
+filesystem. Repeated the same builds on a clean source copy in a unique Windows
+Temp directory: both builds and packaging completed with exit `0`. Inf2Cat
+reported no signability errors or warnings and generated `airpodsaap.cat`.
+MSBuild automatically test-signed the `.sys` and catalog. No source changes
+were needed. MSBuild emitted MSB8029 about using a temporary output directory;
+these were clean validation builds rather than incremental-build validation.
+
+Copied the generated `.sys`, `.inf`, `.cat`, and public test certificate to the
+ignored `aap-driver/bthcli/sys/x64/Debug/windows-package/` directory. Driver build
+instructions now include the explicit kit selection and Windows filesystem
+requirement. No test certificate was installed as trusted, no driver was bound,
+and no signing/security policy was changed by this check. Hardware AAP service/
+PSM, mode notifications, reconnect behavior, and Driver Verifier remain pending.
+
+## 2026-11-24 — Later recheck: full WDK present; matching SDK missing
+
+Confirmed Visual Studio driver integration plus WDK `10.0.28000.0` contents:
+`Include/10.0.28000.0/km/ntddk.h`, `km/bthddi.h`, WDF/KMDF include versions
+through 1.35, and `build/10.0.28000.0` are now installed.
+
+The unqualified common-library build still failed with missing `ntddk.h`.
+Retried with both `/p:WindowsTargetPlatformVersion=10.0.28000.0` and
+`/p:WDKBuildFolder=10.0.28000.0`; MSBuild then reported MSB8036: Windows SDK
+version `10.0.28000.0` was not found. The 28000 kit has no SDK `um/windows.h`,
+`shared/sdkddkver.h`, or `um/x64/kernel32.lib`; the full SDK include tree remains
+26100. This confirms the WDK installation progressed, with a matching 28000 SDK
+still required before building. No system settings or installed packages were
+changed during this check. No successful driver build or hardware test is claimed.
+
+## 2026-11-24 — WDK installation recheck: integration present, kit still missing
+
+The Visual Studio 2026 Build Tools x64 platform-toolset directory now contains
+`WindowsKernelModeDriver10.0/Toolset.props` and `Toolset.targets`. The previous
+MSB8020 missing-toolset failure is resolved.
+
+Retried the documented Debug/x64 common-library build in the Visual Studio
+x64 environment. MSBuild reached `clisrv.c` and `connection.c`, but both failed
+with C1083 at `common/inc/clisrv.h:26`: cannot open `ntddk.h`. The installed
+Windows Kits include tree contains only version `10.0.26100.0`; its kernel-mode
+`km` headers and the WDF/KMDF include directory are absent. The full WDK content
+is still unavailable to the build despite the installed Visual Studio integration.
+The dependent client-driver build was not run after the common-library failure.
+
+No successful driver build, signing, installation, or AAP hardware test is
+claimed. No system installation or signing settings were changed by this check.
+
+## 2026-11-23 — AAP listening-mode client and companion driver source
+
+Added a user-authorized Classic L2CAP experiment extending the original spike.
+`applePodsPro.cpp --aap` locates the companion device interface under the selected
+classic-address ancestor, checks the driver's identity/PSM/MTUs, posts an inbound
+MTU-sized read, sends the supplied handshake/subscription as separate writes,
+and parses only exact 11-byte listening-mode notifications. Modes 1–4 map to
+Off, Noise Cancellation, Transparency, and Adaptive. Invalid/unrelated frames
+leave state unchanged; disconnect clears current mode. The summary retains
+per-session historical evidence, with separate NC/Transparency receipt flags.
+`--aap-reconnect-after N` provides one deliberate reconnect; errors also retry.
+
+Added `aap-driver/`, based on Microsoft's MS-PL bthecho client/common sources at
+commit `d49bb7d72f3651952b2b6e4ad28d14fe2247eb69`; provenance, WDK commands,
+signing/binding instructions, ABI, lifecycle, and pending checks are documented
+there. It queries the AAP service's SDP, rejects PSMs other than `0x1001`, uses
+basic `BRB_L2CA_OPEN_CHANNEL`, authenticated/encrypted flags and queue depth 10,
+and exposes overlapped reads/writes plus connection information. File open/close
+are connect/disconnect operations. The sample's parallel queue permits writes
+with a pending read. Completion reports actual BRB byte counts; file cleanup
+closes the channel, including process exit. Close clears the saved handle.
+
+### Validation performed
+
+- MSVC x64 / Visual Studio 2026 built the CLI with
+  `/std:c++20 /EHsc /W4 /utf-8` without warnings.
+- An extracted parser harness passed GCC `-Wall -Wextra -Werror` with AddressSanitizer
+  and UndefinedBehaviorSanitizer: every truncated length, all 256 mode-byte values,
+  each fixed-byte corruption, empty/null input, and concatenated notifications.
+  Leak detection was disabled because LeakSanitizer cannot run under this sandbox's
+  tracing; memory/bounds and undefined-behavior instrumentation remained enabled.
+- Windows CLI rejected duplicate `--aap`, reconnect without `--aap`, and the
+  `--list-devices --aap` combination before pairing/scanning.
+- Windows paired-device enumeration returned the AirPods at `F8D3F07868E6`.
+- `applePodsPro.exe 1 pods --device F8D3F07868E6 --aap` rechecked
+  `IsPaired=true`, skipped pairing, and reported no installed AAP interface.
+  Final summary: attempts 1, sessions 0, failures 1, mode unknown, NC/Transparency
+  reconnect evidence not verified; exit `1`. BLE scan stopped cleanly with zero
+  packet errors. Three unsupported `07 11 08` proximity packets were observed;
+  they are not AAP or mode evidence and were not associated with the selected pair.
+
+### Pending / limitations
+
+The documented common-library MSBuild command failed with MSB8020:
+`WindowsKernelModeDriver10.0` cannot be found. No WDK/KMDF headers or kernel
+driver toolset are installed here. The driver has
+**not been compiled, signed, installed, or hardware exercised**. No local evidence
+yet confirms this Pro 3's AAP service UUID or PSM, a successful AAP open/handshake,
+mode notifications, pending-read cleanup, or mode delivery after reconnect.
+These remain required hardware checks, including Driver Verifier and power-off /
+process-exit cases. No stem operation or successful switching is claimed.
+The companion driver is necessary; the single-file user-mode CLI cannot submit
+Bluetooth BRBs directly. Existing audio-switching/GATT acceptance status is unchanged.
 
 ## 2026-11-21 — Contributor advertisement results and documentation updates
 

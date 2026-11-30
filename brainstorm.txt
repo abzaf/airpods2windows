@@ -1,3 +1,29 @@
+---things i have learned---
+bluetooth low energy devices send payloads in packets
+the PDU (protocol data unit) determines the packet type which can be advertising packets or data packets
+BLE uses one packet format for everything and the PDUs content is what changes depending on the device state (connecting or already paired)
+	- advertising packets are when device is searching for connections
+	- data packets are when the connection is established and data is relayed between the connection
+
+PDU example
+	advertising PDU payloads are in HEX
+		AdvA:      0x3E 0x01 0x8B 0xD2 0x35 0x8A ← device's address
+		AdvData:
+  			0x13 0x09 0x48 0x65 0x61 0x64 0x50 0x68 0x6F 0x6E 0x65 0x73 ← 19 bytes: Complete Local Name = "HeadPhones"
+  			0x07 0x16 0x18 0xFD 0x03 0x64 0x00 0x01 ← Service Data (Audio Source service: 0xFD18)
+  			
+How to read hex
+	it is base 16, hex is known by the prefix 0x i.e. 0x4E
+	goes to 0-9, A-F = 10-15
+	convert hex by => first digit * 16 + A-F digit * 1 = decimal version
+	now that you have decimal version => map to ASCII chart to see what char it is
+
+	example: 0x4E = 78
+		know A=10, B=11, C=12, D=13, E=14, F=15
+		4 * 16 + 14 * 1 = 64 + 14 = 78
+		ASCII chart => 78 = 'N'
+
+---current state of the project---
 applePodsPro.cpp picks up airpods ble advertisements and can display 
 	- earbud battery status
 	- earbud in-ear status
@@ -14,7 +40,10 @@ create a ui with a mini icon in the taskbar overflow tray using Avalonia UI
 	should have the option to send connection to a mobile device 
 	if multiple Bluetooth devices paired to windows device, a gta 6 weapon wheel should be the main selection screen to choose between different devices
 
-11.22.26
+AAP (apple accessory protocol) payloads need an L2CAP client listening. The problem is to decode the AAP payload i need a test-signed cert and secure boot disabled to read the data. this poses a security risk. 
+		- looked into routing via WSL but without an external bluetooth dongle, WSL occupies the built-in bluetooth adapter meaning that all bluetooth device data flows through Linux - then there is a disjointed relationship between Windows not being able to use the bluetooth (has to be off) and Linux not being able to transfer the data to Windows without a data bridge. The bridge makes sending decoded AAP payloads easy, but sending input events from a mouse and keyboard and sending audio data (creates latency) is hard.
+
+---action items---
 	- the case sends its own case-style packets and the payload also needs to be reverse-engineered.
 		should have options to choose between the different audio inputs of a specific device
 		should display device battery, connection status, which mode device is toggled to (transparency/n.c)

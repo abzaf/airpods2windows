@@ -70,6 +70,80 @@ input. This picker lists already paired devices; discovering unknown addresses
 of unpaired devices is a different workflow. Explicit `--device`/`--connect`
 continues to support attempting pairing of a known unpaired target.
 
+### Discover a Classic device or forget its Windows pairing
+
+To find a Classic address before pairing, put the AirPods into Bluetooth pairing
+mode, then run:
+
+```bat
+applePodsPro.exe --discover
+applePodsPro.exe 60 pods --discover
+```
+
+`--discover` runs a **30-second live Classic discovery window** using
+`DeviceInformation.CreateWatcher` with
+`BluetoothDevice.GetDeviceSelectorFromPairingState(false)`. `Added`, `Updated`, and
+`Removed` events refresh the displayed list while discovery is running. The
+previous synchronous Win32 inquiry could only print results after it returned;
+the watcher provides live changes. Only unpaired, pairable devices that Windows
+reports present and not connected are selectable. Already paired devices belong
+in `--list-devices` or the default paired picker.
+
+Each changed snapshot shows numbered names, numeric Classic addresses, and exact
+Windows IDs. Missing names get a placeholder; missing/invalid addresses are not
+selectable. Duplicate addresses are listed once; conflicting Windows IDs for one
+address are excluded as ambiguous. Names are display labels, not identity keys.
+After 30 seconds, callbacks stop changing the choices, the watcher is stopped,
+and a final numbered list is printed. Numbers can change during discovery; make
+your selection from the final list. Stopping has a separate five-second wait,
+and a 45-second process watchdog bounds startup/stop failures. The watchdog and
+watcher end before the selection prompt, which has no time limit.
+
+Select a number to use the existing fresh Windows pairing check/custom pairing
+flow, then start the BLE scan. Enter `0` or end input to cancel without pairing or
+scanning. An empty result or API failure returns `1`. The default scan lasts 30
+seconds; duration, `pods|all|apple` scan modes, and `--aap` remain supported.
+Discovery accepts no address filter or BLE member-address list: its purpose is
+to observe addresses that are not yet known. For initial pairing, use
+`applePodsPro.exe 60 pods --discover` without any address arguments. Supported
+reports display their current BLE address and reporting side; unsupported reports
+show their addresses and raw payloads. These are nearby candidates until verified.
+`--discover` cannot
+be combined with `--device`, `--connect`, `--list-devices`, or `--forget`.
+Discovery does not issue audio reconnect requests. After pairing, use the displayed
+Classic address with `--connect ADDRESS` for a separate reconnect run. Neither
+Classic discovery nor pairing automatically maps the earbuds' BLE advertisers.
+The live pairing list follows Classic discovery events, not arbitrary BLE
+advertisements. BLE scanning begins after selection and successful pairing; its
+duration is independent of the fixed 30-second Classic discovery window.
+
+To remove an existing Windows pairing, use the **Classic** address from
+`--list-devices` (this command acts immediately on the supplied address):
+
+```bat
+applePodsPro.exe --forget F8D3F07868E6
+```
+
+`--forget ADDRESS` is standalone: combining it with any other option or positional
+argument is rejected before removal. `BluetoothRemoveDevice` removes authentication
+and cached service information for that Windows device. Its returned Win32 status
+is printed directly; an unknown/not-remembered device returns `1` without claiming
+removal. API success (`ERROR_SUCCESS`, or `0`) prints "Windows pairing removed"
+and exits `0` without a post-removal enumeration query. API failure returns `1`.
+A 30-second watchdog covers only `BluetoothRemoveDevice` and stops when that call
+returns; timeout returns `2`, and a Windows operation may still complete afterward.
+
+Forget exits without pairing, audio requests, AAP, or BLE scanning. It affects the
+Windows association, not iPhone pairing or an AirPods factory reset. Pair with
+Windows again before reconnecting audio. These helpers use `Bthprops.lib`, declared
+in the source, so the existing single-file build command is unchanged.
+
+Manual validation: discover with the AirPods in pairing mode, confirm the selected
+numeric address, complete Windows consent, and check `--list-devices`. On a device
+you intend to unpair, run `--forget ADDRESS`, confirm it is no longer paired in
+Windows Settings and `--list-devices`, then discover and pair again. Also check
+cancel/end-of-input, no discoverable devices, and an already-forgotten address.
+
 If using this WSL checkout from the Windows command prompt, enter its directory
 first (replace the distro/path if your checkout differs):
 
@@ -79,7 +153,8 @@ pushd \\wsl.localhost\Ubuntu-24.04\home\abdullah\prj\airpods2windows
 
 Default: scan Apple proximity-pairing reports for 30 seconds (`pods` mode).
 Command format:
-`applePodsPro.exe [seconds:1-3600] [pods|all|apple|ADDRESS] [PAIR_ADDRESS,...] [--device CLASSIC_ADDRESS | --connect CLASSIC_ADDRESS]`:
+`applePodsPro.exe [seconds:1-3600] [pods|all|apple|ADDRESS] [PAIR_ADDRESS,...] [--device CLASSIC_ADDRESS | --connect CLASSIC_ADDRESS]`.
+Discovery uses `applePodsPro.exe [seconds:1-3600] [pods|all|apple] --discover`:
 
 ```bat
 applePodsPro.exe 30 pods --device F8D3F07868E6
@@ -198,6 +273,44 @@ belong to your Pro 3 pair, supply a comma-separated list (replace examples):
 applePodsPro.exe 30 pods AABBCCDDEEFF,112233445566 --device F8D3F07868E6
 ```
 
+The merged output now shows the selected Classic address as the parent AirPods
+set, with supplied BLE members labeled from each accepted report's reporting-side
+bit. List order does not determine left/right. Using the contributor's verified
+addresses from the latest discovery run:
+
+```bat
+applePodsPro.exe 60 pods 6CD3E52D5AFA,7C4F7ED0E65C --device F8D3F07868E6
+```
+
+After both members have supplied accepted reports, the mapping includes:
+
+```text
+AirPods set: classic address=f8d3f07868e6 (user-supplied BLE membership; current run only)
+  BLE 6cd3e52d5afa: right, last seen ... ms ago
+  BLE 7c4f7ed0e65c: left, last seen ... ms ago
+```
+
+Each supplied address remains `side unknown; no accepted report` until observed
+with a supported Pro 3 model and consistent color. If one address reports both
+sides, it is marked `conflicting left/right reports` and subsequent reports from
+it cannot update the merged state for that run. Previously accepted battery/state
+values keep their original freshness limits. A side label is a historical
+observation for this run, with age shown, not a permanent hardware address.
+
+The mapping uses `std::map` keyed by numeric BLE address for reporting-side flags
+and last-seen times; the selected `classicAddress` is stored separately. Membership
+is supplied explicitly, not learned from shared model, signal strength, or pairing
+timing. No mapping file is saved. Addresses from previous runs can rotate; if the
+supplied addresses are unseen, run without the list and verify the new candidates
+before supplying them. Unsupported encrypted case-style packets are not assigned
+to this set. The parent Classic address is not labeled as a case hardware address.
+
+For a hardware check, start with both earbuds in the open case, then remove/wear
+the right earbud and repeat for the left. Confirm the reported side labels and
+merged charging/in-ear changes match your actions, then return both to the case.
+Case battery may be relayed by either earbud and can become unavailable. Use
+`--connect F8D3F07868E6` in place of `--device` if you also want audio reconnect.
+
 One report can already contain both earbuds' state. The merged view accepts only
 the supplied addresses with Pro 3 model `0x2027` and consistent color; conflicts
 are reported. Fresh direct ear reports take priority over relayed ear reports.
@@ -271,6 +384,104 @@ mutex-protected updates, auto-revokers, and a scope guard that stops discovery.
 properties and displays choices. `choosePairedDevice` validates the numbered
 selection and supports cancellation without side effects. The selected Windows
 ID is retained for fresh verification rather than selecting a device by name.
+
+
+## AAP listening-mode experiment
+
+`applePodsPro.cpp` now has an opt-in `--aap` monitor for Off, Noise Cancellation,
+Transparency, and Adaptive. It uses a separate Bluetooth Classic L2CAP channel;
+BLE proximity advertisements are not used to infer listening mode. This requires
+building, signing, and binding the companion [KMDF driver](aap-driver/README.md)
+first. The CLI still builds with the existing single-file `cl` command.
+
+The driver starts from Microsoft's
+[bthecho client](https://github.com/microsoft/Windows-driver-samples/tree/d49bb7d72f3651952b2b6e4ad28d14fe2247eb69/bluetooth/bthecho).
+It retrieves the selected service's SDP record and requires PSM `0x1001` before
+opening an authenticated, encrypted L2CAP channel with incoming queue depth 10.
+Published [AAP service observations](https://github.com/mahdi-salmanzade/BeatsBar/blob/main/research/PROTOCOL.md)
+identify UUID `74ec2172-0bad-4d01-8f77-997b2be0722a`; the actual Pro 3 service/PSM
+has not yet been confirmed here. The driver selects that service UUID; the app
+selects its interface by classic-address ancestry and verifies the address again.
+
+After installing the signed driver, use the paired **classic** address from
+`--list-devices` (example from this laptop):
+
+```bat
+cl /nologo /std:c++20 /EHsc /W4 /utf-8 applePodsPro.cpp /Fe:applePodsPro.exe
+applePodsPro.exe 120 pods --device F8D3F07868E6 --aap
+applePodsPro.exe 120 pods --device F8D3F07868E6 --aap --aap-reconnect-after 45
+```
+
+Omitting `--device` uses the existing paired-device picker. `--aap` can also be
+combined with `--connect ADDRESS` or raw scan filters. It is incompatible with
+`--list-devices`. `--aap-reconnect-after N` requires `--aap` and accepts 1–3600
+seconds; once during the first sufficiently long connected session, it closes
+the channel after N seconds and reopens it after two seconds. Choose a scan
+long enough for both observation windows. Other connection failures also retry
+after two seconds. Pairing is still verified before any AAP attempt.
+
+The app posts a read sized to the negotiated inbound MTU, then sends these as
+two separate outbound ACL transfers, in order:
+
+```text
+00 00 04 00 01 00 02 00 00 00 00 00 00 00 00 00
+04 00 04 00 0F 00 FF FF FE FF
+```
+
+The user-supplied reverse-engineered notification format is exactly 11 bytes:
+
+```text
+04 00 04 00 09 00 0D [mode] 00 00 00
+```
+
+Values `01`, `02`, `03`, and `04` map to Off, Noise Cancellation, Transparency,
+and Adaptive. The parser checks the complete length/header/trailer before using
+byte 7. Unknown values, unrelated frames, truncated frames, and oversized frames
+are ignored. The [LibrePods protocol notes](https://github.com/librepods-org/librepods/blob/main/docs/AAP%20Definitions.md)
+provide further reverse-engineering context; these are not Apple API guarantees.
+Each driver completion preserves the actual `brb->BufferSize`; user mode reposts
+the next read and keeps the mode unknown until a valid notification arrives.
+
+Live output prints each valid mode and its exact frame. The final **AAP summary**
+shows connection attempts/failures and per-session frame counts, last observed
+mode, and whether NC and Transparency notifications arrived in at least two
+sessions. Those are historical observations: disconnect clears the current mode
+to unknown. The summary keeps the selected classic identity separate from all
+BLE per-address summaries. With no driver or no valid mode notifications,
+`--aap` reports unavailable/unknown and returns `1`. Without `--aap`, normal BLE
+behavior continues and the summary says listening mode was not requested.
+Shutdown cancels/drains pending I/O, closes the channel, and clears the current
+mode; each reopen repeats the handshake/subscription. Driver/stack connection
+or cancellation waits can extend execution beyond the BLE scan duration.
+
+### Manual listening-mode check
+
+1. Build/sign/install the driver using [its instructions](aap-driver/README.md).
+   Confirm the service belongs to the paired classic address. Run the second
+   command above with `--aap-reconnect-after 45`.
+2. Wait for a session line reporting SDP-confirmed PSM `0x1001` and negotiated
+   MTUs. Long-press the stem to select Noise Cancellation and Transparency.
+   Confirm these exact received frames:
+
+   ```text
+   04 00 04 00 09 00 0D 02 00 00 00
+   04 00 04 00 09 00 0D 03 00 00 00
+   ```
+
+3. After the deliberate reconnect, confirm a new session and repeated handshake
+   and subscription. Long-press through both modes again. Confirm the same two
+   frames and both sessions' summary results. Separately test Off and Adaptive
+   when enabled on the AirPods.
+4. Record firmware, timestamps, MTUs, frames, errors, and audible/iPhone mode
+   comparison in `changelog.md`. If silent or unavailable, retain unknown; no
+   switching success follows from a channel opening alone.
+
+Validation so far: MSVC `/W4` CLI build, malformed-frame/parser checks, CLI option
+checks, paired-device enumeration, and the missing-driver failure summary. The
+Debug/x64 driver builds, automatic test signing, and catalog generation now pass
+with matching SDK/WDK 28000 on a Windows filesystem copy. Driver installation and
+live PSM/mode/stem/reconnect checks remain pending; see the driver README for the
+validated commands and WSL packaging limitation.
 
 ## Commands
 
