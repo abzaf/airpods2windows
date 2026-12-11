@@ -7,6 +7,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,7 @@ private:
 };
 
 enum class Command : int { refresh = 100, connect, release };
+constexpr UINT endpointObservedMessage = WM_APP + 1;
 
 struct Device {
     std::wstring address;
@@ -42,17 +44,21 @@ struct Result {
     DWORD exitCode = 0;
     std::wstring error;
     std::vector<Device> devices;
+    bool endpointObserved = false;
 };
 
-std::optional<std::vector<Device>> parseDevices(const std::string& output) {
+std::wstring decodeUtf16(std::string_view output) {
     static_assert(sizeof(wchar_t) == 2);
-    if (output.size() % sizeof(wchar_t) != 0) return std::nullopt;
     std::wstring decoded(output.size() / sizeof(wchar_t), L'\0');
-    std::memcpy(decoded.data(), output.data(), output.size());
+    std::memcpy(decoded.data(), output.data(), decoded.size() * sizeof(wchar_t));
     if (decoded.starts_with(L'\uFEFF')) decoded.erase(0, 1);
+    return decoded;
+}
 
+std::optional<std::vector<Device>> parseDevices(const std::string& output) {
+    if (output.size() % sizeof(wchar_t) != 0) return std::nullopt;
     std::vector<Device> devices;
-    std::wistringstream lines(decoded);
+    std::wistringstream lines(decodeUtf16(output));
     for (std::wstring line; std::getline(lines, line);) {
         if (line.ends_with(L'\r')) line.pop_back();
         if (line == L"No paired classic Bluetooth devices found.") return devices;
@@ -67,7 +73,24 @@ std::optional<std::vector<Device>> parseDevices(const std::string& output) {
     return devices;
 }
 
-Result runSpike(const std::filesystem::path& spike, Command action, const std::wstring& address) {
+bool readEndpointObservation(std::string& output, Command action) {
+    const std::wstring_view prefix = action == Command::connect
+        ? L"Observed render endpoint active after " : L"Observed render endpoint inactive after ";
+    size_t lineStart = 0;
+    // Pipe reads can split a line or a UTF-16 code unit. Only inspect complete lines.
+    for (size_t i = 0; i + 1 < output.size(); i += sizeof(wchar_t)) {
+        if (output[i] != '\n' || output[i + 1] != '\0') continue;
+        auto line = decodeUtf16(std::string_view(output).substr(lineStart, i - lineStart));
+        if (line.ends_with(L'\r')) line.pop_back();
+        if (line.starts_with(prefix) && line.ends_with(L" ms.")) return true;
+        lineStart = i + sizeof(wchar_t);
+    }
+    output.erase(0, lineStart);
+    return false;
+}
+
+Result runSpike(const std::filesystem::path& spike, Command action, const std::wstring& address,
+                HWND window, WPARAM operationId) {
     Result result;
     const auto fail = [&result](const wchar_t* message, DWORD error) {
         result.error = std::wstring(message) + L" (Windows error " + std::to_wstring(error) + L").";
@@ -130,7 +153,12 @@ Result runSpike(const std::filesystem::path& spike, Command action, const std::w
             break;
         }
         if (count == 0) break;
-        if (action == Command::refresh) output.append(buffer, count);
+        if (result.endpointObserved) continue;
+        output.append(buffer, count);
+        if (action != Command::refresh && readEndpointObservation(output, action)) {
+            result.endpointObserved = true;
+            PostMessageW(window, endpointObservedMessage, operationId, 0);
+        }
     }
     reader.close();
     if (WaitForSingleObject(process.get(), INFINITE) != WAIT_OBJECT_0
@@ -170,8 +198,10 @@ struct Window {
     std::vector<Device> devices;
     std::future<Result> pending;
     Command action = Command::refresh;
+    WPARAM operationId = 0;
     HWND previousFocus = nullptr;
     bool closing = false;
+    bool endpointShown = false;
 
     int scale(int value) const { return MulDiv(value, GetDpiForWindow(hwnd), 96); }
 
@@ -256,16 +286,25 @@ struct Window {
         const auto address = next == Command::refresh ? std::wstring{} : selectedAddress();
         if (next != Command::refresh && address.empty()) return;
         try {
-            pending = std::async(std::launch::async, runSpike, spike, next, address);
+            pending = std::async(std::launch::async, runSpike, spike, next, address, hwnd, operationId + 1);
         } catch (const std::exception&) {
             show(L"Could not start the background command. Try again.");
             return;
         }
+        ++operationId;
+        endpointShown = false;
         action = next;
         previousFocus = GetFocus();
         updateInputs();
         show(next == Command::refresh ? L"Looking for paired Bluetooth devices…"
              : next == Command::connect ? L"Connecting to Windows…" : L"Releasing from Windows…");
+    }
+
+    void showEndpointState() {
+        if (endpointShown) return;
+        endpointShown = true;
+        show(action == Command::connect ? L"Connected to Windows. Play audio to verify the output."
+            : L"Released from Windows. Start playback on your iPhone.");
     }
 
     void finish() {
@@ -282,7 +321,10 @@ struct Window {
             return;
         }
 
-        if (!result.error.empty()) {
+        if (result.endpointObserved && (!result.error.empty() || result.exitCode != 0)) {
+            show(action == Command::connect ? L"Connected to Windows. The background command ended with an error."
+                : L"Released from Windows. The background command ended with an error.");
+        } else if (!result.error.empty()) {
             show(result.error.c_str());
         } else if (result.exitCode == 2) {
             show(action == Command::refresh ? L"Device lookup timed out. Try Refresh again."
@@ -295,8 +337,7 @@ struct Window {
             show(devices.empty() ? L"No paired devices found. Pair your AirPods in Windows Settings."
                 : L"Choose your AirPods and select Connect or Release.");
         } else {
-            show(action == Command::connect ? L"Connected to Windows. Play audio to verify the output."
-                : L"Released from Windows. Start playback on your iPhone.");
+            showEndpointState();
         }
         updateInputs();
         if (GetActiveWindow() == hwnd) {
@@ -332,6 +373,10 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         return 0;
     case WM_TIMER:
         if (wParam == completionTimer) window->finish();
+        return 0;
+    case endpointObservedMessage:
+        if (window->pending.valid() && !window->closing && wParam == window->operationId)
+            window->showEndpointState();
         return 0;
     case WM_DPICHANGED: {
         const auto* bounds = reinterpret_cast<const RECT*>(lParam);

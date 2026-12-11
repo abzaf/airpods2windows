@@ -42,9 +42,11 @@ the output. Use **Release from Windows**, then start playback on the iPhone.
 Use **Refresh** after pairing. The selection lasts for the current session.
 
 The window launches the spike with `CreateProcessW` on a worker thread. It reads
-the UTF-16 device list through a pipe and uses the spike's exit code for the
-result. The 30-second command deadline also applies in the window. The hardware
-acceptance target for pulling to the laptop remains five seconds.
+UTF-16 output through a pipe and updates the status as soon as the spike reports
+the Windows playback endpoint active or inactive. The exit code controls error
+reporting and when the controls are ready for the next command. The 30-second
+command deadline also applies in the window. The hardware acceptance target for
+pulling to the laptop remains five seconds.
 
 ### Console commands
 
