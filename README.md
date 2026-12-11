@@ -26,6 +26,28 @@ Build Tools with these compiler flags. Library dependencies are declared in the
 source with `#pragma comment`.
 No third-party packages or project generator are needed.
 
+### Desktop window
+
+In the same x64 Native Tools Command Prompt, with `spike.exe` already built, run:
+
+```bat
+cl /nologo /std:c++20 /EHsc /W4 /utf-8 /DUNICODE /D_UNICODE airpods-ui.cpp /Fe:airpods-ui.exe /link /SUBSYSTEM:WINDOWS
+airpods-ui.exe
+```
+
+Keep `airpods-ui.exe` and `spike.exe` in the same folder. Pair your AirPods in
+Windows Settings, then choose them by name and Bluetooth address in the window.
+Use **Connect to Windows** to pull them to the laptop and play audio to verify
+the output. Use **Release from Windows**, then start playback on the iPhone.
+Use **Refresh** after pairing. The selection lasts for the current session.
+
+The window launches the spike with `CreateProcessW` on a worker thread. It reads
+the UTF-16 device list through a pipe and uses the spike's exit code for the
+result. The 30-second command deadline also applies in the window. The hardware
+acceptance target for pulling to the laptop remains five seconds.
+
+### Console commands
+
 Use the 12-digit Bluetooth address printed by `list` (replace the example):
 
 ```bat
