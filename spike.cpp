@@ -345,13 +345,13 @@ int wmain(int argc, wchar_t** argv) {
         auto audio = endpoints(enumerator.Get(), targetContainer);
         trace.mark(L"Audio endpoint lookup complete");
         std::wcout << std::dec << L"Matching render endpoints: " << audio.size() << L'\n' << std::flush;
-        if (audio.empty()) throw std::runtime_error("No matching render endpoint. Check pairing and the audio driver.");
         const bool initiallyActive = active(audio);
         if (command == L"status") {
             std::wcout << L"Playback endpoint: " << (initiallyActive ? L"active" : L"inactive")
                        << L'\n' << std::flush;
             return 0;
         }
+        if (audio.empty()) throw std::runtime_error("No matching render endpoint. Check pairing and the audio driver.");
 
         const bool hfpFirst = command == L"connect-hfp-first";
         const bool connect = command == L"toggle" ? !initiallyActive : command != L"disconnect";

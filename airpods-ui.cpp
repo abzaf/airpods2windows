@@ -1,5 +1,8 @@
 #define NOMINMAX
 #include <windows.h>
+#include <mmdeviceapi.h>
+#include <wrl/client.h>
+#include <wrl/implements.h>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -13,6 +16,7 @@
 
 #pragma comment(lib, "User32.lib")
 #pragma comment(lib, "Gdi32.lib")
+#pragma comment(lib, "Ole32.lib")
 
 namespace {
 
@@ -34,6 +38,54 @@ private:
 
 enum class Command : int { refresh = 100, connect, release, status };
 constexpr UINT endpointObservedMessage = WM_APP + 1;
+constexpr UINT audioChangedMessage = WM_APP + 2;
+
+class AudioNotifications final : public Microsoft::WRL::RuntimeClass<
+    Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IMMNotificationClient> {
+public:
+    explicit AudioNotifications(HWND window) : window_(window) {}
+
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override { return changed(); }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return changed(); }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return changed(); }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
+
+private:
+    HRESULT changed() const {
+        // Windows callbacks must not wait for the UI or query Core Audio.
+        PostMessageW(window_, audioChangedMessage, 0, 0);
+        return S_OK;
+    }
+
+    HWND window_;
+};
+
+class AudioSubscription {
+public:
+    bool start(HWND window) {
+        initialized_ = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+        if (!initialized_ || FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+            CLSCTX_INPROC_SERVER, IID_PPV_ARGS(enumerator_.ReleaseAndGetAddressOf())))) return false;
+
+        auto client = Microsoft::WRL::Make<AudioNotifications>(window);
+        if (!client || FAILED(enumerator_->RegisterEndpointNotificationCallback(client.Get()))) return false;
+        client_ = std::move(client);
+        return true;
+    }
+
+    ~AudioSubscription() {
+        if (client_) enumerator_->UnregisterEndpointNotificationCallback(client_.Get());
+        enumerator_.Reset();
+        client_.Reset();
+        if (initialized_) CoUninitialize();
+    }
+
+private:
+    Microsoft::WRL::ComPtr<IMMDeviceEnumerator> enumerator_;
+    Microsoft::WRL::ComPtr<AudioNotifications> client_;
+    bool initialized_ = false;
+};
 
 struct Device {
     std::wstring address;
@@ -189,8 +241,9 @@ std::filesystem::path spikePath() {
 }
 
 constexpr int width = 510;
-constexpr int height = 197;
+constexpr int height = 222;
 constexpr UINT_PTR completionTimer = 1;
+constexpr UINT_PTR fallbackStatusTimer = 2;
 
 struct Window {
     HWND hwnd = nullptr;
@@ -199,17 +252,23 @@ struct Window {
     HWND refresh = nullptr;
     HWND connect = nullptr;
     HWND release = nullptr;
+    HWND playback = nullptr;
     HWND status = nullptr;
     HFONT font = nullptr;
     std::filesystem::path spike;
     std::vector<Device> devices;
     std::future<Result> pending;
+    std::future<Result> pendingStatus;
     Command action = Command::refresh;
-    std::wstring checkedAddress;
+    WPARAM checkedOperationId = 0;
     WPARAM operationId = 0;
+    unsigned long long selectionId = 0;
+    unsigned long long checkedSelectionId = 0;
     HWND previousFocus = nullptr;
     bool closing = false;
     bool endpointShown = false;
+    bool statusRequested = false;
+    std::wstring playbackText;
 
     int scale(int value) const { return MulDiv(value, GetDpiForWindow(hwnd), 96); }
 
@@ -224,9 +283,10 @@ struct Window {
         place(deviceLabel, 20, 18, 470, 22);
         place(picker, 20, 43, 357, 180);
         place(refresh, 386, 41, 104, 30);
-        place(connect, 20, 85, 176, 33);
-        place(release, 205, 85, 188, 33);
-        place(status, 20, 136, 470, 47);
+        place(playback, 20, 81, 470, 22);
+        place(connect, 20, 110, 176, 33);
+        place(release, 205, 110, 188, 33);
+        place(status, 20, 161, 470, 47);
         if (previousFont) DeleteObject(previousFont);
     }
 
@@ -242,8 +302,9 @@ struct Window {
         refresh = control(L"BUTTON", L"&Refresh", WS_TABSTOP, static_cast<int>(Command::refresh));
         connect = control(L"BUTTON", L"&Connect to Windows", WS_TABSTOP, static_cast<int>(Command::connect));
         release = control(L"BUTTON", L"Re&lease from Windows", WS_TABSTOP, static_cast<int>(Command::release));
+        playback = control(L"STATIC", L"", SS_NOPREFIX);
         status = control(L"STATIC", L"", SS_NOPREFIX);
-        if (!deviceLabel || !picker || !refresh || !connect || !release || !status) return false;
+        if (!deviceLabel || !picker || !refresh || !connect || !release || !playback || !status) return false;
         layout();
         updateInputs();
         return SetTimer(hwnd, completionTimer, 100, nullptr) != 0;
@@ -252,6 +313,17 @@ struct Window {
     void show(const wchar_t* message) const {
         SetWindowTextW(status, message);
         NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, status, OBJID_CLIENT, CHILDID_SELF);
+    }
+
+    void showPlayback(const wchar_t* message) {
+        if (playbackText == message) return;
+        playbackText = message;
+        SetWindowTextW(playback, message);
+        NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, playback, OBJID_CLIENT, CHILDID_SELF);
+    }
+
+    void showPlaybackState(bool active) {
+        showPlayback(active ? L"Connected to Windows" : L"Not connected to Windows for playback");
     }
 
     std::wstring selectedAddress() const {
@@ -265,7 +337,7 @@ struct Window {
     void updateInputs() const {
         const bool idle = !pending.valid();
         const bool selected = idle && !selectedAddress().empty();
-        EnableWindow(picker, (idle || action == Command::status) && !devices.empty());
+        EnableWindow(picker, idle && !devices.empty());
         EnableWindow(refresh, idle);
         EnableWindow(connect, selected);
         EnableWindow(release, selected);
@@ -286,7 +358,7 @@ struct Window {
     }
 
     void start(Command next) {
-        if (pending.valid()) return;
+        if (closing || pending.valid()) return;
         if (spike.empty()) {
             show(L"Could not locate the application folder.");
             return;
@@ -302,17 +374,56 @@ struct Window {
         ++operationId;
         endpointShown = false;
         action = next;
-        if (next == Command::status) checkedAddress = address;
         previousFocus = GetFocus();
         updateInputs();
         show(next == Command::refresh ? L"Looking for paired Bluetooth devices…"
-             : next == Command::status ? L"Checking Windows playback status…"
              : next == Command::connect ? L"Connecting to Windows…" : L"Releasing from Windows…");
+    }
+
+    void requestStatus(bool showProgress = false) {
+        if (closing) return;
+        statusRequested = true;
+        if (showProgress) showPlayback(L"Checking Windows playback status…");
+        startStatus();
+    }
+
+    void startStatus() {
+        if (closing || !statusRequested || pending.valid() || pendingStatus.valid()) return;
+        statusRequested = false;
+        const auto address = selectedAddress();
+        if (address.empty() || spike.empty()) return;
+
+        checkedOperationId = operationId;
+        checkedSelectionId = selectionId;
+        try {
+            pendingStatus = std::async(std::launch::async, runSpike, spike, Command::status,
+                                       address, hwnd, checkedOperationId);
+        } catch (const std::exception&) {
+            showPlayback(L"Windows playback status unavailable");
+        }
+    }
+
+    void finishStatus() {
+        using namespace std::chrono_literals;
+        if (!pendingStatus.valid() || pendingStatus.wait_for(0ms) != std::future_status::ready) return;
+        Result result;
+        try {
+            result = pendingStatus.get();
+        } catch (const std::exception&) {
+            result.error = L"The background command failed.";
+        }
+        if (closing || checkedOperationId != operationId || checkedSelectionId != selectionId) return;
+        if (result.exitCode == 0 && result.error.empty() && result.playbackActive.has_value())
+            showPlaybackState(*result.playbackActive);
+        else
+            showPlayback(result.exitCode == 2 ? L"Windows playback status check timed out"
+                                              : L"Windows playback status unavailable");
     }
 
     void showEndpointState() {
         if (endpointShown) return;
         endpointShown = true;
+        showPlaybackState(action == Command::connect);
         show(action == Command::connect ? L"Connected to Windows. Play audio to verify the output."
             : L"Released from Windows. Start playback on your iPhone.");
     }
@@ -326,29 +437,10 @@ struct Window {
         } catch (const std::exception&) {
             result.error = L"The background command failed.";
         }
-        if (closing) {
-            DestroyWindow(hwnd);
-            return;
-        }
+        if (closing) return;
 
-        if (action == Command::status && checkedAddress != selectedAddress()) {
-            // The picker stays enabled during a check. Show only the latest selection.
-            start(Command::status);
-            updateInputs();
-            return;
-        }
-
-        if (action == Command::status) {
-            if (!result.error.empty()) {
-                show(result.error.c_str());
-            } else if (result.exitCode == 2) {
-                show(L"Windows playback status check timed out. Try Refresh again.");
-            } else if (result.exitCode != 0 || !result.playbackActive.has_value()) {
-                show(L"Windows playback status unavailable. Check pairing, then try Refresh.");
-            } else {
-                show(*result.playbackActive ? L"Connected to Windows." : L"Not connected to Windows for playback.");
-            }
-        } else if (result.playbackActive.has_value() && (!result.error.empty() || result.exitCode != 0)) {
+        if (result.playbackActive.has_value() && (!result.error.empty() || result.exitCode != 0)) {
+            showPlaybackState(*result.playbackActive);
             show(action == Command::connect ? L"Connected to Windows. The background command ended with an error."
                 : L"Released from Windows. The background command ended with an error.");
         } else if (!result.error.empty()) {
@@ -361,11 +453,8 @@ struct Window {
                 : L"Switch failed. Check Bluetooth pairing in Windows Settings, then refresh.");
         } else if (action == Command::refresh) {
             setDevices(std::move(result.devices));
-            if (!selectedAddress().empty()) {
-                start(Command::status);
-                updateInputs();
-                return;
-            }
+            if (selectedAddress().empty()) showPlayback(L"");
+            else requestStatus(true);
             show(devices.empty() ? L"No paired devices found. Pair your AirPods in Windows Settings."
                 : L"Choose your AirPods and select Connect or Release.");
         } else {
@@ -378,6 +467,13 @@ struct Window {
             else
                 SetFocus(devices.empty() ? refresh : picker);
         }
+    }
+
+    void tick() {
+        finish();
+        finishStatus();
+        if (!closing) startStatus();
+        else if (!pending.valid() && !pendingStatus.valid()) DestroyWindow(hwnd);
     }
 };
 
@@ -395,8 +491,10 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         return window->createControls() ? 0 : -1;
     case WM_COMMAND:
         if (reinterpret_cast<HWND>(lParam) == window->picker && HIWORD(wParam) == CBN_SELCHANGE) {
+            ++window->selectionId;
             window->updateInputs();
-            window->start(Command::status);
+            window->show(L"");
+            window->requestStatus(true);
         } else if (HIWORD(wParam) == BN_CLICKED) {
             const auto command = static_cast<Command>(LOWORD(wParam));
             if (command == Command::refresh || command == Command::connect || command == Command::release)
@@ -404,7 +502,11 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         }
         return 0;
     case WM_TIMER:
-        if (wParam == completionTimer) window->finish();
+        if (wParam == completionTimer) window->tick();
+        else if (wParam == fallbackStatusTimer) window->requestStatus();
+        return 0;
+    case audioChangedMessage:
+        window->requestStatus();
         return 0;
     case endpointObservedMessage:
         if (window->pending.valid() && !window->closing && wParam == window->operationId)
@@ -419,7 +521,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         return 0;
     }
     case WM_CLOSE:
-        if (window->pending.valid()) {
+        if (window->pending.valid() || window->pendingStatus.valid()) {
             window->closing = true;
             window->show(L"Closing after the current command finishes…");
             return 0;
@@ -427,6 +529,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         break;
     case WM_DESTROY:
         KillTimer(hwnd, completionTimer);
+        KillTimer(hwnd, fallbackStatusTimer);
         PostQuitMessage(0);
         return 0;
     }
@@ -459,6 +562,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         MessageBoxW(nullptr, L"Could not open the AirPods Switcher window.", L"AirPods Switcher", MB_ICONERROR);
         return 1;
     }
+    AudioSubscription audioSubscription;
+    if (!audioSubscription.start(hwnd)) SetTimer(hwnd, fallbackStatusTimer, 2000, nullptr);
     ShowWindow(hwnd, showCommand);
     window.start(Command::refresh);
 

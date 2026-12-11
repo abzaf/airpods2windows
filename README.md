@@ -39,9 +39,12 @@ Keep `airpods-ui.exe` and `spike.exe` in the same folder. Pair your AirPods in
 Windows Settings, then choose them by name and Bluetooth address in the window.
 Use **Connect to Windows** to pull them to the laptop and play audio to verify
 the output. Use **Release from Windows**, then start playback on the iPhone.
-The window checks the selected device's Windows playback state when you choose
-it or click **Refresh**. Refresh also reloads the paired-device list. The
-selection lasts for the current session.
+The window shows the selected device's Windows playback state. It checks when
+you choose a device and updates automatically when Windows reports an audio
+endpoint change. If Windows notifications are unavailable, it checks every
+two seconds while a device is selected. **Refresh** reloads the paired-device
+list and checks the selected device again. The selection lasts for the current
+session.
 
 The window launches the spike with `CreateProcessW` on a worker thread. It reads
 UTF-16 output through a pipe and updates the status as soon as the spike reports
