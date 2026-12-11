@@ -302,13 +302,16 @@ int wmain(int argc, wchar_t** argv) {
         return 1;
     }
     if (argc != 2 && argc != 3) {
-        std::wcerr << L"Usage: spike.exe list | endpoints ADDRESS | connect ADDRESS | connect-hfp-first ADDRESS | disconnect ADDRESS | toggle ADDRESS\n";
+        std::wcerr << L"Usage: spike.exe list | status ADDRESS | endpoints ADDRESS | connect ADDRESS | "
+                   << L"connect-hfp-first ADDRESS | disconnect ADDRESS | toggle ADDRESS\n";
         return 1;
     }
     const auto started = Clock::now();
     try {
         const std::wstring command = argv[1];
-        if (command != L"list" && command != L"endpoints" && command != L"connect" && command != L"connect-hfp-first" && command != L"disconnect" && command != L"toggle")
+        if (command != L"list" && command != L"status" && command != L"endpoints" &&
+            command != L"connect" && command != L"connect-hfp-first" &&
+            command != L"disconnect" && command != L"toggle")
             throw std::runtime_error("Unknown command.");
         if ((command == L"list") != (argc == 2)) throw std::runtime_error("Invalid argument count.");
         const auto target = command == L"list" ? 0ULL : address(argv[2]);
@@ -343,18 +346,29 @@ int wmain(int argc, wchar_t** argv) {
         trace.mark(L"Audio endpoint lookup complete");
         std::wcout << std::dec << L"Matching render endpoints: " << audio.size() << L'\n' << std::flush;
         if (audio.empty()) throw std::runtime_error("No matching render endpoint. Check pairing and the audio driver.");
-        const bool hfpFirst = command == L"connect-hfp-first";
-        const bool connect = command == L"connect" || hfpFirst || (command == L"toggle" && !active(audio));
-        if (hfpFirst) {
-            inspectEndpoints(audio, L"Render inspection", true);
-            requestCaptureFirst(enumerator.Get(), targetContainer, trace);
+        const bool initiallyActive = active(audio);
+        if (command == L"status") {
+            std::wcout << L"Playback endpoint: " << (initiallyActive ? L"active" : L"inactive")
+                       << L'\n' << std::flush;
+            return 0;
         }
-        std::wcout << (connect ? L"Requesting reconnect...\n" : L"Requesting disconnect...\n") << std::flush;
-        if (!requestEndpoints(enumerator.Get(), audio, L"Render", connect, trace))
-            throw std::runtime_error("All render endpoint requests failed.");
-        trace.mark(L"Endpoint-state polling begin");
-        while (active(endpoints(enumerator.Get(), targetContainer)) != connect)
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        const bool hfpFirst = command == L"connect-hfp-first";
+        const bool connect = command == L"toggle" ? !initiallyActive : command != L"disconnect";
+        if (initiallyActive == connect) {
+            trace.mark(L"Playback already in the requested state; no request sent");
+        } else {
+            if (hfpFirst) {
+                inspectEndpoints(audio, L"Render inspection", true);
+                requestCaptureFirst(enumerator.Get(), targetContainer, trace);
+            }
+            std::wcout << (connect ? L"Requesting reconnect...\n" : L"Requesting disconnect...\n") << std::flush;
+            if (!requestEndpoints(enumerator.Get(), audio, L"Render", connect, trace))
+                throw std::runtime_error("All render endpoint requests failed.");
+            trace.mark(L"Endpoint-state polling begin");
+            while (active(endpoints(enumerator.Get(), targetContainer)) != connect)
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
         trace.mark(L"Requested endpoint state observed");
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count();
         std::wcout << L"Observed render endpoint " << (connect ? L"active" : L"inactive")

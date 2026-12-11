@@ -32,7 +32,7 @@ private:
     HANDLE value_;
 };
 
-enum class Command : int { refresh = 100, connect, release };
+enum class Command : int { refresh = 100, connect, release, status };
 constexpr UINT endpointObservedMessage = WM_APP + 1;
 
 struct Device {
@@ -44,7 +44,7 @@ struct Result {
     DWORD exitCode = 0;
     std::wstring error;
     std::vector<Device> devices;
-    bool endpointObserved = false;
+    std::optional<bool> playbackActive;
 };
 
 std::wstring decodeUtf16(std::string_view output) {
@@ -73,7 +73,7 @@ std::optional<std::vector<Device>> parseDevices(const std::string& output) {
     return devices;
 }
 
-bool readEndpointObservation(std::string& output, Command action) {
+std::optional<bool> readEndpointState(std::string& output, Command action) {
     const std::wstring_view prefix = action == Command::connect
         ? L"Observed render endpoint active after " : L"Observed render endpoint inactive after ";
     size_t lineStart = 0;
@@ -82,11 +82,16 @@ bool readEndpointObservation(std::string& output, Command action) {
         if (output[i] != '\n' || output[i + 1] != '\0') continue;
         auto line = decodeUtf16(std::string_view(output).substr(lineStart, i - lineStart));
         if (line.ends_with(L'\r')) line.pop_back();
-        if (line.starts_with(prefix) && line.ends_with(L" ms.")) return true;
+        if (action == Command::status) {
+            if (line == L"Playback endpoint: active") return true;
+            if (line == L"Playback endpoint: inactive") return false;
+        } else if (line.starts_with(prefix) && line.ends_with(L" ms.")) {
+            return action == Command::connect;
+        }
         lineStart = i + sizeof(wchar_t);
     }
     output.erase(0, lineStart);
-    return false;
+    return std::nullopt;
 }
 
 Result runSpike(const std::filesystem::path& spike, Command action, const std::wstring& address,
@@ -96,6 +101,7 @@ Result runSpike(const std::filesystem::path& spike, Command action, const std::w
         result.error = std::wstring(message) + L" (Windows error " + std::to_wstring(error) + L").";
     };
     const wchar_t* verb = action == Command::refresh ? L"list"
+        : action == Command::status ? L"status"
         : action == Command::connect ? L"connect" : L"disconnect";
     auto commandLine = L"\"" + spike.native() + L"\" " + verb;
     if (!address.empty()) commandLine += L" " + address;
@@ -153,11 +159,12 @@ Result runSpike(const std::filesystem::path& spike, Command action, const std::w
             break;
         }
         if (count == 0) break;
-        if (result.endpointObserved) continue;
+        if (result.playbackActive.has_value()) continue;
         output.append(buffer, count);
-        if (action != Command::refresh && readEndpointObservation(output, action)) {
-            result.endpointObserved = true;
-            PostMessageW(window, endpointObservedMessage, operationId, 0);
+        if (action != Command::refresh) {
+            result.playbackActive = readEndpointState(output, action);
+            if (result.playbackActive.has_value() && action != Command::status)
+                PostMessageW(window, endpointObservedMessage, operationId, 0);
         }
     }
     reader.close();
@@ -198,6 +205,7 @@ struct Window {
     std::vector<Device> devices;
     std::future<Result> pending;
     Command action = Command::refresh;
+    std::wstring checkedAddress;
     WPARAM operationId = 0;
     HWND previousFocus = nullptr;
     bool closing = false;
@@ -257,7 +265,7 @@ struct Window {
     void updateInputs() const {
         const bool idle = !pending.valid();
         const bool selected = idle && !selectedAddress().empty();
-        EnableWindow(picker, idle && !devices.empty());
+        EnableWindow(picker, (idle || action == Command::status) && !devices.empty());
         EnableWindow(refresh, idle);
         EnableWindow(connect, selected);
         EnableWindow(release, selected);
@@ -294,9 +302,11 @@ struct Window {
         ++operationId;
         endpointShown = false;
         action = next;
+        if (next == Command::status) checkedAddress = address;
         previousFocus = GetFocus();
         updateInputs();
         show(next == Command::refresh ? L"Looking for paired Bluetooth devices…"
+             : next == Command::status ? L"Checking Windows playback status…"
              : next == Command::connect ? L"Connecting to Windows…" : L"Releasing from Windows…");
     }
 
@@ -321,7 +331,24 @@ struct Window {
             return;
         }
 
-        if (result.endpointObserved && (!result.error.empty() || result.exitCode != 0)) {
+        if (action == Command::status && checkedAddress != selectedAddress()) {
+            // The picker stays enabled during a check. Show only the latest selection.
+            start(Command::status);
+            updateInputs();
+            return;
+        }
+
+        if (action == Command::status) {
+            if (!result.error.empty()) {
+                show(result.error.c_str());
+            } else if (result.exitCode == 2) {
+                show(L"Windows playback status check timed out. Try Refresh again.");
+            } else if (result.exitCode != 0 || !result.playbackActive.has_value()) {
+                show(L"Windows playback status unavailable. Check pairing, then try Refresh.");
+            } else {
+                show(*result.playbackActive ? L"Connected to Windows." : L"Not connected to Windows for playback.");
+            }
+        } else if (result.playbackActive.has_value() && (!result.error.empty() || result.exitCode != 0)) {
             show(action == Command::connect ? L"Connected to Windows. The background command ended with an error."
                 : L"Released from Windows. The background command ended with an error.");
         } else if (!result.error.empty()) {
@@ -334,6 +361,11 @@ struct Window {
                 : L"Switch failed. Check Bluetooth pairing in Windows Settings, then refresh.");
         } else if (action == Command::refresh) {
             setDevices(std::move(result.devices));
+            if (!selectedAddress().empty()) {
+                start(Command::status);
+                updateInputs();
+                return;
+            }
             show(devices.empty() ? L"No paired devices found. Pair your AirPods in Windows Settings."
                 : L"Choose your AirPods and select Connect or Release.");
         } else {
@@ -364,7 +396,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     case WM_COMMAND:
         if (reinterpret_cast<HWND>(lParam) == window->picker && HIWORD(wParam) == CBN_SELCHANGE) {
             window->updateInputs();
-            window->show(L"Select Connect or Release for this device.");
+            window->start(Command::status);
         } else if (HIWORD(wParam) == BN_CLICKED) {
             const auto command = static_cast<Command>(LOWORD(wParam));
             if (command == Command::refresh || command == Command::connect || command == Command::release)

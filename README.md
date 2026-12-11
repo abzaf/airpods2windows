@@ -39,7 +39,9 @@ Keep `airpods-ui.exe` and `spike.exe` in the same folder. Pair your AirPods in
 Windows Settings, then choose them by name and Bluetooth address in the window.
 Use **Connect to Windows** to pull them to the laptop and play audio to verify
 the output. Use **Release from Windows**, then start playback on the iPhone.
-Use **Refresh** after pairing. The selection lasts for the current session.
+The window checks the selected device's Windows playback state when you choose
+it or click **Refresh**. Refresh also reloads the paired-device list. The
+selection lasts for the current session.
 
 The window launches the spike with `CreateProcessW` on a worker thread. It reads
 UTF-16 output through a pipe and updates the status as soon as the spike reports
@@ -56,9 +58,14 @@ Use the 12-digit Bluetooth address printed by `list` (replace the example):
 spike.exe connect AABBCCDDEEFF
 spike.exe connect-hfp-first AABBCCDDEEFF
 spike.exe disconnect AABBCCDDEEFF
+spike.exe status AABBCCDDEEFF
 spike.exe toggle AABBCCDDEEFF
 spike.exe endpoints AABBCCDDEEFF
 ```
+
+`status` reports whether the selected device has an active Windows playback
+endpoint. It reads state without sending a switch request. Connect and release
+check state again and skip the driver request when it already matches.
 
 `endpoints` lists every Windows audio endpoint matched to the selected Bluetooth
 device's container: playback and microphone, including disabled, unplugged, and
@@ -88,8 +95,8 @@ behavior.
 Standard output uses Windows UTF-16 text mode so Unicode device names print
 correctly. Redirected output files are UTF-16 as well.
 
-Exit codes: `0` means enumeration completed or the requested endpoint state was
-observed; `1` means an argument, pairing, mapping, or API error; `2` means the
+Exit codes: `0` means enumeration, a state check, or a switch succeeded; `1` means
+an argument, pairing, mapping, or API error; `2` means the
 30-second diagnostic deadline expired. The acceptance requirement remains five
 seconds. Timeout terminates the CLI; it cannot cancel work
 already accepted by the driver. An active endpoint does not prove audio routing:
@@ -123,9 +130,9 @@ run the manual checks in [spike-notes.md](spike-notes.md).
 - `requestCaptureFirst` contains capture lookup, inspection, and requests; it
   returns without waiting for microphone activation.
 - `wmain` validates the command and address before initializing COM, confirms
-  the address is paired, submits requests,
-  and polls endpoint state every 100 ms. It prints HRESULT diagnostics on driver
-  errors and elapsed time on an observed state change. Explicit commands also
+  the address is paired, and reads its playback state. When a switch is needed,
+  it submits requests and polls endpoint state every 100 ms. It prints HRESULT
+  diagnostics on driver errors and elapsed time on an observed state. Explicit commands also
   allow testing each direction independently of the toggle heuristic.
 
 The spike does not change the default audio destination or use the heavier
