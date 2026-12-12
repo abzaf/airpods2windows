@@ -56,6 +56,21 @@ Run the decoder checks after the native build with:
 & (Join-Path (Split-Path $cmake) 'ctest.exe') --test-dir build/native -C Release --output-on-failure
 ~~~
 
+## AAP hardware verification
+
+The standalone `applePodsPro.exe` can open an AAP channel through the companion
+Windows driver after a trusted package is bound to the selected AirPods'
+**AAP Server** service. Windows must expose interface
+`{46935d44-55bb-4da5-a8ac-317b65229011}`. The probe matches the service's remote
+Classic address and checks that address again using the driver's connection
+information.
+
+The companion driver source is in `aap-driver/` at commit `efd9cff` in the
+separate WSL checkout. An exploratory build signed with the WDK test
+certificate requires a Windows test environment configured to trust it.
+Verify a live AAP session and its notification data before using AAP as the
+source of case and in-ear status in Avalonia.
+
 ## Components
 
 - **AirPods.Native** builds the x64 DLL. It maps a paired Bluetooth address to
