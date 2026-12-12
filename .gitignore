@@ -2,3 +2,6 @@
 /spike.obj
 /airpods-ui.exe
 /airpods-ui.obj
+/build/
+**/bin/
+**/obj/
