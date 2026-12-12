@@ -24,6 +24,8 @@ typedef struct ApBleSnapshot {
 __declspec(dllexport) int32_t ap_ble_open(const uint64_t* members, uint32_t count, ApBleMonitor** monitor);
 // Automatically associate advertisements with the selected paired Classic device.
 __declspec(dllexport) int32_t ap_ble_open_for_device(uint64_t address, ApBleMonitor** monitor);
+// Store a 16-byte IRK for the paired address, or clear it with a null pointer and zero size.
+__declspec(dllexport) int32_t ap_ble_save_irk(uint64_t address, const uint8_t* key, uint32_t size);
 // Automatic association can query Windows. Read on an MTA worker.
 __declspec(dllexport) int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot);
 // Optional fallback when Windows cannot link the private advertiser to the pair.

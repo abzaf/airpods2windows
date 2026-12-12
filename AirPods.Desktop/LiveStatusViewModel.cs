@@ -15,44 +15,32 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
     private int revision;
     private long retryAt;
     private bool closed;
-    private bool hasReading;
-    private EarCheckStep earStep;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public bool HasDevice => address is not null;
-    public bool CanIdentify => monitor is not null && hasReading && snapshot == BleSnapshot.Empty &&
-        earStep is not (EarCheckStep.BothIn or EarCheckStep.LeftOut or EarCheckStep.LeftBack);
     public string Message { get => message; private set { if (message == value) return; message = value; Changed(); } }
-    public string Left => Format(snapshot.Left, true);
-    public string Right => Format(snapshot.Right, true);
-    public string Case => Format(snapshot.Case, false);
+    public string LeftBattery => Battery(snapshot.Left);
+    public string RightBattery => Battery(snapshot.Right);
+    public string CaseBattery => Battery(snapshot.Case);
+    public string Left => Status(snapshot.Left, true);
+    public string Right => Status(snapshot.Right, true);
+    public string Case => Status(snapshot.Case, false);
 
     public void SelectDevice(ulong? selected)
     {
         if (address == selected || (closed && selected is not null)) return;
         address = selected;
-        hasReading = false;
-        earStep = EarCheckStep.Idle;
-        retryAt = 0;
-        Show(BleSnapshot.Empty);
-        Message = selected is null ? "" : "Looking for AirPods readings…";
         Changed(nameof(HasDevice));
-        Changed(nameof(CanIdentify));
-        transition = ChangeMonitorAsync(transition, selected, ++revision);
+        Restart();
     }
 
-    public void Identify()
+    public void Restart()
     {
-        if (!CanIdentify || monitor is not { } current) return;
-        try
-        {
-            current.BeginEarCheck();
-            SetEarStep(EarCheckStep.BothIn);
-        }
-        catch (Exception error)
-        {
-            ReportUnavailable(error);
-        }
+        if (closed && address is not null) return;
+        retryAt = 0;
+        Show(BleSnapshot.Empty);
+        Message = address is null ? "" : "Looking for AirPods readings…";
+        transition = ChangeMonitorAsync(transition, address, ++revision);
     }
 
     public Task UpdateAsync()
@@ -95,10 +83,7 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
                 return;
             }
             monitor = opened;
-            hasReading = false;
-            earStep = EarCheckStep.Idle;
-            Changed(nameof(CanIdentify));
-            Message = "Waiting for readings from these AirPods…";
+            Message = "Waiting for a matching AirPods report…";
         }
         catch (Exception error)
         {
@@ -112,9 +97,8 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
         {
             var reading = await current.ReadAsync();
             if (started != revision) return;
-            hasReading = true;
             Show(reading);
-            SetEarStep(current.GetEarCheckStep());
+            Message = reading == BleSnapshot.Empty ? "Waiting for a matching AirPods report…" : "";
         }
         catch (Exception error)
         {
@@ -126,45 +110,32 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
 
     private void ReportUnavailable(Exception error)
     {
-        hasReading = false;
         Show(BleSnapshot.Empty);
-        Changed(nameof(CanIdentify));
         Message = error is EntryPointNotFoundException or DllNotFoundException
             ? "Rebuild AirPodsNative.dll with automatic BLE support."
             : "AirPods status unavailable. Retrying automatically…";
         retryAt = Environment.TickCount64 + 5000;
     }
 
-    private void SetEarStep(EarCheckStep step)
-    {
-        earStep = step;
-        Message = step switch
-        {
-            EarCheckStep.BothIn => "Put both AirPods in your ears and wait for the next step.",
-            EarCheckStep.LeftOut => "Take the left AirPod out. Leave the right one in.",
-            EarCheckStep.LeftBack => "Put the left AirPod back in.",
-            _ when snapshot != BleSnapshot.Empty => "",
-            EarCheckStep.Failed => "Couldn’t confirm one pair. Keep the case closed and try again.",
-            _ => "Waiting for readings from these AirPods…",
-        };
-        Changed(nameof(CanIdentify));
-    }
-
     private void Show(BleSnapshot value)
     {
         if (snapshot == value) return;
         snapshot = value;
+        Changed(nameof(LeftBattery));
+        Changed(nameof(RightBattery));
+        Changed(nameof(CaseBattery));
         Changed(nameof(Left));
         Changed(nameof(Right));
         Changed(nameof(Case));
     }
 
-    private static string Format(BlePart part, bool earbud)
+    private static string Battery(BlePart part) => part.Battery is int percent ? $"~{percent}%" : "Unknown";
+
+    private static string Status(BlePart part, bool earbud)
     {
-        string battery = part.Battery is int percent ? $"~{percent}%" : "Battery unknown";
-        string charging = part.Charging switch { true => "Charging", false => "Not charging", _ => "Charge state unknown" };
-        string ear = part.InEar switch { true => "In ear", false => "Out of ear", _ => "Ear status unknown" };
-        return earbud ? $"{battery} · {charging} · {ear}" : $"{battery} · {charging}";
+        if (part.Charging == true) return "Charging";
+        if (!earbud) return part.Charging == false ? "Not charging" : "Charge status unknown";
+        return part.InEar switch { true => "In ear", false => "Out of ear", _ => "Ear status unknown" };
     }
 
     private void Changed([CallerMemberName] string name = "") =>

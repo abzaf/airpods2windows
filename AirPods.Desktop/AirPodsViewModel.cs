@@ -22,6 +22,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     public string Feedback { get => feedback; private set => Set(ref feedback, value); }
     public bool CanRefresh => !busy;
     public bool CanSwitch => !busy && Selected is not null;
+    public bool CanConfigureIdentity => !IsMock && Selected is not null;
 
     public BluetoothDevice? Selected
     {
@@ -37,6 +38,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
                 Live.SelectDevice(value?.Address);
             }
             Changed(nameof(CanSwitch));
+            Changed(nameof(CanConfigureIdentity));
             _ = CheckPlaybackAsync();
         }
     }

@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using AirPods.Interop;
+using System.Security.Cryptography;
 
 namespace AirPods.Desktop;
 
@@ -41,5 +43,48 @@ public sealed partial class MainWindow : Window
     private async void Reload(object? sender, RoutedEventArgs args) => await ViewModel.RefreshAsync();
     private async void Connect(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(true);
     private async void Release(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(false);
-    private void IdentifyAirPods(object? sender, RoutedEventArgs args) => ViewModel.Live.Identify();
+    private void DeviceChanged(object? sender, SelectionChangedEventArgs args)
+    {
+        if (KeyInput is not null) KeyInput.Text = "";
+        if (KeyFeedback is not null) KeyFeedback.Text = "";
+    }
+
+    private void SaveIdentityKey(object? sender, RoutedEventArgs args)
+    {
+        var hex = (KeyInput.Text ?? "").Replace(" ", "").Replace("-", "");
+        KeyInput.Text = "";
+        if (hex.Length != 32)
+        {
+            KeyFeedback.Text = "Enter a 32-digit identity key.";
+            return;
+        }
+        try
+        {
+            var key = Convert.FromHexString(hex);
+            try { StoreIdentityKey(key, "Key saved for this device."); }
+            finally { CryptographicOperations.ZeroMemory(key); }
+        }
+        catch (FormatException)
+        {
+            KeyFeedback.Text = "Enter a 32-digit hexadecimal identity key.";
+        }
+    }
+
+    private void ClearIdentityKey(object? sender, RoutedEventArgs args) =>
+        StoreIdentityKey(null, "Saved key removed.");
+
+    private void StoreIdentityKey(byte[]? key, string message)
+    {
+        if (ViewModel.Selected is not { } device || ViewModel.IsMock) return;
+        try
+        {
+            NativeBleService.SetIdentityKey(device.Address, key);
+            ViewModel.Live.Restart();
+            KeyFeedback.Text = message;
+        }
+        catch (Exception)
+        {
+            KeyFeedback.Text = "Windows couldn’t update the saved key.";
+        }
+    }
 }

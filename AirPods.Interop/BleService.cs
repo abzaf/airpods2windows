@@ -10,13 +10,9 @@ public sealed record BleSnapshot(BlePart Left, BlePart Right, BlePart Case)
     public static readonly BleSnapshot Empty = new(Unknown, Unknown, Unknown);
 }
 
-public enum EarCheckStep { Idle, BothIn, LeftOut, LeftBack, Matched, Failed }
-
 public interface IBleMonitor : IAsyncDisposable
 {
     Task<BleSnapshot> ReadAsync();
-    void BeginEarCheck();
-    EarCheckStep GetEarCheckStep();
 }
 
 public interface IBleService
@@ -54,10 +50,15 @@ public sealed partial class NativeBleService : IBleService
     private static partial int Read(MonitorHandle handle, out NativeSnapshot snapshot);
     [LibraryImport(Library, EntryPoint = "ap_ble_close")]
     private static partial void CloseMonitor(nint handle);
-    [LibraryImport(Library, EntryPoint = "ap_ble_begin_ear_check")]
-    private static partial int BeginEarCheck(MonitorHandle handle);
-    [LibraryImport(Library, EntryPoint = "ap_ble_get_ear_step")]
-    private static partial int GetEarStep(MonitorHandle handle, out int step);
+    [LibraryImport(Library, EntryPoint = "ap_ble_save_irk")]
+    private static unsafe partial int StoreIdentityKey(ulong pairedAddress, byte* key, uint size);
+
+    public static unsafe void SetIdentityKey(ulong address, byte[]? key)
+    {
+        fixed (byte* bytes = key)
+            Marshal.ThrowExceptionForHR(StoreIdentityKey(address, bytes, (uint)(key?.Length ?? 0)),
+                new IntPtr(-1));
+    }
 
     public Task<IBleMonitor> OpenAsync(ulong pairedAddress) => Task.Run<IBleMonitor>(() => OpenMonitor(pairedAddress));
 
@@ -94,14 +95,6 @@ public sealed partial class NativeBleService : IBleService
 
         public ValueTask DisposeAsync() => new(Task.Run(handle.Dispose));
 
-        public void BeginEarCheck() =>
-            Marshal.ThrowExceptionForHR(NativeBleService.BeginEarCheck(handle), new IntPtr(-1));
-
-        public EarCheckStep GetEarCheckStep()
-        {
-            Marshal.ThrowExceptionForHR(GetEarStep(handle, out int step), new IntPtr(-1));
-            return (EarCheckStep)step;
-        }
     }
 }
 
@@ -120,7 +113,5 @@ public sealed class MockBleService : IBleService
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-        public void BeginEarCheck() { }
-        public EarCheckStep GetEarCheckStep() => EarCheckStep.Idle;
     }
 }

@@ -4,44 +4,115 @@
         xmlns:interop="using:AirPods.Interop"
         x:Class="AirPods.Desktop.MainWindow"
         x:DataType="local:AirPodsViewModel"
-        Title="AirPods Switcher" Width="480" MinWidth="390" SizeToContent="Height"
-        WindowStartupLocation="CenterScreen">
-    <StackPanel Margin="28" Spacing="16">
-        <TextBlock Text="Audio handoff" FontSize="26" FontWeight="SemiBold" />
-        <TextBlock Text="Simulated device" IsVisible="{Binding IsMock}" />
-        <StackPanel Spacing="6">
-            <Label Content="Paired Bluetooth device" Target="{Binding #DevicePicker}" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <ComboBox x:Name="DevicePicker" ItemsSource="{Binding Devices}" HorizontalAlignment="Stretch"
-                          SelectedItem="{Binding Selected}" IsEnabled="{Binding CanRefresh}"
-                          PlaceholderText="Choose a device">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="interop:BluetoothDevice">
-                            <TextBlock Text="{Binding Label}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button Grid.Column="1" Content="Refresh" IsEnabled="{Binding CanRefresh}" Click="Reload" />
-            </Grid>
+        Title="AirPods Switcher" Width="582" MinWidth="410" MaxHeight="760"
+        SizeToContent="Height" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowSurface}" Foreground="{DynamicResource MainText}">
+    <Window.Styles>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{DynamicResource PanelSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="20" />
+        </Style>
+        <Style Selector="Border.reading">
+            <Setter Property="Background" Value="{DynamicResource ReadingSurface}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="TextBlock.percent">
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="Button.action">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource ActionAccent}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </Window.Styles>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24" Spacing="14">
+            <StackPanel Margin="4,4,4,2" Spacing="4">
+                <TextBlock Text="AirPods Switcher" FontSize="30" FontWeight="SemiBold" />
+                <TextBlock Text="Simulated device" Classes="muted" IsVisible="{Binding IsMock}" />
+            </StackPanel>
+            <Border Classes="panel">
+                <StackPanel Spacing="12">
+                    <Label Content="Paired Bluetooth device" Target="{Binding #DevicePicker}" Padding="0" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <ComboBox x:Name="DevicePicker" ItemsSource="{Binding Devices}" HorizontalAlignment="Stretch"
+                                  SelectedItem="{Binding Selected}" IsEnabled="{Binding CanRefresh}"
+                                  SelectionChanged="DeviceChanged"
+                                  PlaceholderText="Choose a device">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="interop:BluetoothDevice">
+                                    <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="1" Classes="action" Content="Refresh"
+                                IsEnabled="{Binding CanRefresh}" Click="Reload" />
+                    </Grid>
+                    <TextBlock Text="{Binding Playback}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <Button Classes="action primary" Content="Connect to Windows" IsEnabled="{Binding CanSwitch}" Click="Connect" />
+                        <Button Classes="action" Content="Release from Windows" IsEnabled="{Binding CanSwitch}" Click="Release" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Feedback}" Classes="muted" />
+                </StackPanel>
+            </Border>
+            <Border Classes="panel" IsVisible="{Binding Live.HasDevice}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Battery and ear status" FontSize="18" FontWeight="SemiBold" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Border Classes="reading">
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="Left" Classes="muted" />
+                                <TextBlock Text="{Binding Live.LeftBattery}" Classes="percent" />
+                                <TextBlock Text="{Binding Live.Left}" Classes="muted" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Classes="reading">
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="Right" Classes="muted" />
+                                <TextBlock Text="{Binding Live.RightBattery}" Classes="percent" />
+                                <TextBlock Text="{Binding Live.Right}" Classes="muted" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Classes="reading">
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="Case" Classes="muted" />
+                                <TextBlock Text="{Binding Live.CaseBattery}" Classes="percent" />
+                                <TextBlock Text="{Binding Live.Case}" Classes="muted" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding Live.Message}" Classes="muted" />
+                </StackPanel>
+            </Border>
+            <Expander Header="Bluetooth identity key" IsVisible="{Binding CanConfigureIdentity}"
+                      IsEnabled="{Binding CanSwitch}" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Add your AirPods IRK once if Windows can’t match their BLE reports."
+                               Classes="muted" />
+                    <TextBox x:Name="KeyInput" PasswordChar="●" MaxLength="47" PlaceholderText="32-digit IRK"
+                             AutomationProperties.Name="Bluetooth identity key" />
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <Button Classes="action" Content="Save key" Click="SaveIdentityKey" />
+                        <Button Classes="action" Content="Remove key" Click="ClearIdentityKey" />
+                    </WrapPanel>
+                    <TextBlock x:Name="KeyFeedback" Classes="muted" />
+                </StackPanel>
+            </Expander>
         </StackPanel>
-        <TextBlock Text="{Binding Playback}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Connect to Windows" IsEnabled="{Binding CanSwitch}" Click="Connect" />
-            <Button Content="Release from Windows" IsEnabled="{Binding CanSwitch}" Click="Release" />
-        </StackPanel>
-        <TextBlock Text="{Binding Feedback}" MinHeight="32" TextWrapping="Wrap" />
-        <StackPanel IsVisible="{Binding Live.HasDevice}" Spacing="8">
-            <TextBlock Text="Battery and ear status" FontSize="17" FontWeight="SemiBold" />
-            <Grid ColumnDefinitions="48,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="5">
-                <TextBlock Text="Left" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="1" Text="{Binding Live.Left}" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="1" Text="Right" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Live.Right}" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="2" Text="Case" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Live.Case}" TextWrapping="Wrap" />
-            </Grid>
-            <TextBlock Text="{Binding Live.Message}" TextWrapping="Wrap" />
-            <Button Content="Identify my AirPods" IsVisible="{Binding Live.CanIdentify}" Click="IdentifyAirPods" />
-        </StackPanel>
-    </StackPanel>
+    </ScrollViewer>
 </Window>

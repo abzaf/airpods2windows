@@ -2,6 +2,7 @@
 #include "ble.h"
 #include "pods-report.h"
 #include "ear-check.h"
+#include "irk.h"
 #include <windows.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -32,6 +33,7 @@ struct Candidate {
 struct Observation {
     uint64_t selected = 0;
     std::optional<GUID> container;
+    airpods::IdentityResolver identity;
     std::set<unsigned long long> members;
     std::map<Advertiser, Candidate> candidates;
     std::mutex mutex;
@@ -72,7 +74,8 @@ void observe(Observation& state, Advertiser sender, const airpods::PodsReport& r
     if (candidate == state.candidates.end()) {
         if (state.candidates.size() >= 64) return;
         candidate = state.candidates.emplace(sender, Candidate{ report, now }).first;
-        if (state.confirmedSender == sender) {
+        if (state.confirmedSender == sender ||
+            (type == BluetoothAddressType::Random && state.identity.matches(address))) {
             candidate->second.verified = true;
             state.members.insert(address);
         }
@@ -236,6 +239,7 @@ int32_t ap_ble_open_for_device(uint64_t address, ApBleMonitor** monitor) {
         Apartment apartment;
         auto candidate = std::make_unique<ApBleMonitor>();
         candidate->state->selected = address;
+        airpods::loadIdentityKey(address, candidate->state->identity);
         try {
             const auto deadline = airpods::Clock::now() + 1200ms;
             const auto device = airpods::awaitResult(BluetoothDevice::FromBluetoothAddressAsync(address), deadline);
@@ -252,6 +256,11 @@ int32_t ap_ble_open_for_device(uint64_t address, ApBleMonitor** monitor) {
     } catch (...) {
         return winrt::to_hresult();
     }
+}
+
+int32_t ap_ble_save_irk(uint64_t address, const uint8_t* key, uint32_t size) {
+    if (address == 0 || address >> 48 || (key ? size != 16 : size != 0)) return E_INVALIDARG;
+    return airpods::saveIdentityKey(address, key);
 }
 
 int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot) {
