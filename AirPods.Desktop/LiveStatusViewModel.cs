@@ -1,29 +1,23 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using AirPods.Interop;
 
 namespace AirPods.Desktop;
 
-public sealed class LiveStatusViewModel(IBleService service, bool mock) : INotifyPropertyChanged
+public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyChanged
 {
     private ulong? address;
-    private string members = "";
     private string message = "";
     private BleSnapshot snapshot = BleSnapshot.Empty;
     private IBleMonitor? monitor;
-    private bool opening;
+    private Task transition = Task.CompletedTask;
+    private Task update = Task.CompletedTask;
     private int revision;
-    private Task start = Task.CompletedTask;
-    private Task stop = Task.CompletedTask;
+    private long retryAt;
+    private bool closed;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public bool HasDevice => address is not null;
-    public bool NeedsAddresses => !mock;
-    public bool CanEdit => !opening && monitor is null;
-    public bool CanToggle => HasDevice && !opening;
-    public string Action => monitor is null ? "Start live status" : "Stop live status";
-    public string Members { get => members; set { members = value ?? ""; Changed(); } }
     public string Message { get => message; private set { if (message == value) return; message = value; Changed(); } }
     public string Left => Format(snapshot.Left, true);
     public string Right => Format(snapshot.Right, true);
@@ -31,98 +25,87 @@ public sealed class LiveStatusViewModel(IBleService service, bool mock) : INotif
 
     public void SelectDevice(ulong? selected)
     {
-        if (address == selected) return;
+        if (address == selected || (closed && selected is not null)) return;
         address = selected;
-        Stop();
-        Members = "";
+        retryAt = 0;
+        Show(BleSnapshot.Empty);
+        Message = selected is null ? "" : "Looking for AirPods readings…";
         Changed(nameof(HasDevice));
-        NotifyControls();
+        transition = ChangeMonitorAsync(transition, selected, ++revision);
     }
 
-    public Task ToggleAsync()
+    public Task UpdateAsync()
     {
-        if (!CanToggle) return Task.CompletedTask;
-        if (monitor is not null)
+        if (closed || address is not ulong selected || !transition.IsCompleted) return Task.CompletedTask;
+        if (monitor is not { } current)
         {
-            Stop();
-            return stop;
+            if (Environment.TickCount64 < retryAt) return Task.CompletedTask;
+            transition = ChangeMonitorAsync(transition, selected, ++revision);
+            return transition;
         }
-        start = StartAsync();
-        return start;
-    }
-
-    public void Read()
-    {
-        if (monitor is null) return;
-        try
-        {
-            var current = monitor.Read();
-            Show(current);
-            Message = current == BleSnapshot.Empty ? "Waiting for a supported report from your BLE addresses…" : "";
-        }
-        catch (Exception error)
-        {
-            Stop();
-            Message = error.Message;
-        }
+        if (update.IsCompleted) update = ReadAsync(current, revision);
+        return update;
     }
 
     public async Task CloseAsync()
     {
+        closed = true;
         SelectDevice(null);
-        await start;
-        await stop;
+        await transition;
+        await update;
     }
 
-    private async Task StartAsync()
+    private async Task ChangeMonitorAsync(Task previous, ulong? selected, int started)
     {
-        ulong[] addresses = [];
-        if (!mock && !TryParseMembers(Members, out addresses))
-        {
-            Message = "Enter your verified BLE addresses as 12 hex digits, separated by commas.";
-            return;
-        }
-
-        int started = ++revision;
-        opening = true;
-        NotifyControls();
-        Message = "Starting Bluetooth scan…";
+        await previous;
+        if (started != revision) return;
         try
         {
-            await stop;
-            var opened = await service.OpenAsync(addresses);
+            if (monitor is { } old)
+            {
+                monitor = null;
+                await old.DisposeAsync();
+            }
+            if (selected is not ulong address || started != revision) return;
+            var opened = await service.OpenAsync(address);
             if (started != revision)
             {
                 await opened.DisposeAsync();
                 return;
             }
             monitor = opened;
-            Read();
+            Message = "Waiting for readings from these AirPods…";
         }
         catch (Exception error)
         {
-            if (started == revision)
-                Message = error is EntryPointNotFoundException or DllNotFoundException
-                    ? "Rebuild AirPodsNative.dll with BLE support." : error.Message;
-        }
-        finally
-        {
-            opening = false;
-            NotifyControls();
+            if (started == revision) ReportUnavailable(error);
         }
     }
 
-    private void Stop()
+    private async Task ReadAsync(IBleMonitor current, int started)
     {
-        revision++;
-        if (monitor is { } previous)
+        try
         {
-            monitor = null;
-            stop = previous.DisposeAsync().AsTask();
+            var reading = await current.ReadAsync();
+            if (started != revision) return;
+            Show(reading);
+            Message = reading == BleSnapshot.Empty ? "Waiting for readings from these AirPods…" : "";
         }
+        catch (Exception error)
+        {
+            if (started != revision) return;
+            ReportUnavailable(error);
+            transition = ChangeMonitorAsync(transition, null, ++revision);
+        }
+    }
+
+    private void ReportUnavailable(Exception error)
+    {
         Show(BleSnapshot.Empty);
-        Message = "";
-        NotifyControls();
+        Message = error is EntryPointNotFoundException or DllNotFoundException
+            ? "Rebuild AirPodsNative.dll with automatic BLE support."
+            : "AirPods status unavailable. Retrying automatically…";
+        retryAt = Environment.TickCount64 + 5000;
     }
 
     private void Show(BleSnapshot value)
@@ -134,35 +117,12 @@ public sealed class LiveStatusViewModel(IBleService service, bool mock) : INotif
         Changed(nameof(Case));
     }
 
-    private static bool TryParseMembers(string text, out ulong[] members)
-    {
-        var addresses = new HashSet<ulong>();
-        members = [];
-        foreach (string entry in text.Split(',', StringSplitOptions.TrimEntries))
-        {
-            string hex = entry.Replace(":", "").Replace("-", "");
-            if (hex.Length != 12 || !ulong.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture,
-                    out var member) || member == 0)
-                return false;
-            addresses.Add(member);
-        }
-        members = [.. addresses];
-        return members.Length != 0;
-    }
-
     private static string Format(BlePart part, bool earbud)
     {
         string battery = part.Battery is int percent ? $"~{percent}%" : "Battery unknown";
         string charging = part.Charging switch { true => "Charging", false => "Not charging", _ => "Charge state unknown" };
         string ear = part.InEar switch { true => "In ear", false => "Out of ear", _ => "Ear status unknown" };
         return earbud ? $"{battery} · {charging} · {ear}" : $"{battery} · {charging}";
-    }
-
-    private void NotifyControls()
-    {
-        Changed(nameof(CanEdit));
-        Changed(nameof(CanToggle));
-        Changed(nameof(Action));
     }
 
     private void Changed([CallerMemberName] string name = "") =>

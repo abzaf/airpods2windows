@@ -16,8 +16,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         timer.Tick += async (_, _) =>
         {
-            ViewModel.Live.Read();
-            await ViewModel.CheckPlaybackAsync();
+            await Task.WhenAll(ViewModel.Live.UpdateAsync(), ViewModel.CheckPlaybackAsync());
         };
         Opened += async (_, _) =>
         {
@@ -42,5 +41,4 @@ public sealed partial class MainWindow : Window
     private async void Reload(object? sender, RoutedEventArgs args) => await ViewModel.RefreshAsync();
     private async void Connect(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(true);
     private async void Release(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(false);
-    private async void ToggleLive(object? sender, RoutedEventArgs args) => await ViewModel.Live.ToggleAsync();
 }

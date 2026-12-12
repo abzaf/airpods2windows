@@ -33,24 +33,17 @@ output. Use **Release from Windows**, then start playback on the iPhone.
 
 ## Live battery and ear status
 
-Choose your paired AirPods Pro 3. Enter the BLE advertiser addresses you have
-verified for those earbuds, then click **Start live status**. These addresses
-can rotate and are separate from the Bluetooth address in the device picker.
-The app uses them for the current selection and does not save them.
-
-To identify advertisers, run the standalone scan with the paired address from
-the picker. Observe which advertised addresses respond when you take your own
-earbuds out of the case or reinsert them. Only enter addresses you can verify.
-
-~~~powershell
-& .\build\native\Release\applePodsPro.exe 30 pods --device AABBCCDDEEFF
-~~~
+The app selects your AirPods automatically when there is one paired entry
+named AirPods. If there are several, choose the pair you want. The live status
+panel starts automatically.
 
 Battery estimates use 10-percent steps. Case battery appears when relayed by a
-supported earbud advertisement. Missing readings and readings older than 15
-seconds show as unknown. Unsupported advertisements are ignored. The app
-updates the display every two seconds and stops scanning when you change
-devices, click **Stop live status**, or close the window.
+supported earbud advertisement. The DLL accepts reports associated with the
+selected Windows device container or sent from the pair's matching public
+address. If Windows cannot associate a private advertiser, those readings
+remain unknown. Unsupported packets and readings older than 15 seconds also
+show as unknown. The app updates the display while the window is open and
+stops monitoring the old pair when you change devices.
 
 Run the decoder checks after the native build with:
 

@@ -4,22 +4,46 @@
 #include <windows.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Bluetooth.Advertisement.h>
 #include <winrt/Windows.Storage.Streams.h>
+#include "device-identity.h"
 #include <memory>
 #include <mutex>
 
 using namespace winrt::Windows::Devices::Bluetooth::Advertisement;
 using namespace winrt::Windows::Storage::Streams;
+using winrt::Windows::Devices::Bluetooth::BluetoothDevice;
+using winrt::Windows::Devices::Bluetooth::BluetoothLEDevice;
+using winrt::Windows::Devices::Bluetooth::BluetoothAddressType;
 
 namespace {
+using namespace std::chrono_literals;
+using Advertiser = std::pair<uint64_t, BluetoothAddressType>;
+
+struct Candidate {
+    airpods::PodsReport report;
+    airpods::Clock::time_point seen;
+    airpods::Clock::time_point retryAfter{};
+    bool verified = false;
+};
+
 struct Observation {
-    explicit Observation(std::set<unsigned long long> verified) : members(std::move(verified)) {}
-    const std::set<unsigned long long> members;
+    uint64_t selected = 0;
+    std::optional<GUID> container;
+    std::set<unsigned long long> members;
+    std::map<Advertiser, Candidate> candidates;
     std::mutex mutex;
     airpods::PairState pair;
+    airpods::Clock::time_point lastMerge{};
     bool stopped = false;
 };
+
+void merge(Observation& state, uint64_t address, const airpods::PodsReport& report,
+           airpods::Clock::time_point seen) {
+    if (seen >= state.lastMerge && state.pair.merge(address, report, state.members, seen))
+        state.lastMerge = seen;
+}
 
 class Apartment {
 public:
@@ -27,26 +51,99 @@ public:
     ~Apartment() { winrt::uninit_apartment(); }
 };
 
+void observe(Observation& state, Advertiser sender, const airpods::PodsReport& report) {
+    const std::lock_guard lock(state.mutex);
+    const auto now = airpods::Clock::now();
+    const auto [address, type] = sender;
+    if (state.selected == 0) {
+        merge(state, address, report, now);
+        return;
+    }
+    if (address == state.selected && type == BluetoothAddressType::Public) {
+        state.members.insert(address);
+        merge(state, address, report, now);
+        return;
+    }
+    if (!state.container || report.model != 0x2027 || type == BluetoothAddressType::Unspecified) return;
+    auto candidate = state.candidates.find(sender);
+    if (candidate == state.candidates.end()) {
+        if (state.candidates.size() >= 64) return;
+        state.candidates.emplace(sender, Candidate{ report, now });
+        return;
+    }
+    candidate->second.report = report;
+    candidate->second.seen = now;
+    if (candidate->second.verified) merge(state, address, report, now);
+}
+
 void receive(const std::weak_ptr<Observation>& weak, const BluetoothLEAdvertisementReceivedEventArgs& event) noexcept {
     try {
         const auto state = weak.lock();
         if (!state) return;
-        const auto address = event.BluetoothAddress();
-        if (!state->members.contains(address)) return;
+        const Advertiser sender{ event.BluetoothAddress(), event.BluetoothAddressType() };
+        if (sender.first == 0) return;
         for (const auto& data : event.Advertisement().ManufacturerData()) {
             if (data.CompanyId() != 0x004c) continue;
             const auto buffer = data.Data();
             if (buffer.Length() != 27) continue;
             std::vector<uint8_t> bytes(buffer.Length());
             DataReader::FromBuffer(buffer).ReadBytes(bytes);
-            if (const auto report = airpods::decodePods(bytes)) {
-                const std::lock_guard lock(state->mutex);
-                state->pair.merge(address, *report, state->members, airpods::Clock::now());
-            }
+            if (const auto report = airpods::decodePods(bytes)) observe(*state, sender, *report);
         }
     } catch (...) {
         // Ignore malformed or unreadable advertisements. Previously read values still expire.
     }
+}
+
+bool sameContainer(const Advertiser& sender, const GUID& selected) {
+    try {
+        Apartment apartment;
+        const auto deadline = airpods::Clock::now() + 1200ms;
+        const auto device = airpods::awaitResult(BluetoothLEDevice::FromBluetoothAddressAsync(
+            sender.first, sender.second), deadline);
+        return device && IsEqualGUID(airpods::associationContainer(device.DeviceId(), deadline), selected);
+    } catch (const winrt::hresult_error&) {
+        return false;
+    }
+}
+
+void resolveAdvertisement(Observation& state) {
+    if (!state.container) return;
+    std::optional<Advertiser> unresolved;
+    {
+        const std::lock_guard lock(state.mutex);
+        const auto now = airpods::Clock::now();
+        std::erase_if(state.candidates, [now](const auto& item) {
+            return now - item.second.seen > airpods::readingLifetime;
+        });
+        for (auto it = state.pair.memberSeen.begin(); it != state.pair.memberSeen.end();) {
+            if (now - it->second <= airpods::readingLifetime) {
+                ++it;
+                continue;
+            }
+            state.pair.reportingSides.erase(it->first);
+            state.pair.contributors.erase(it->first);
+            it = state.pair.memberSeen.erase(it);
+        }
+        // Only addresses currently associated with the selected device can be merged.
+        state.members.clear();
+        for (auto& [sender, candidate] : state.candidates) {
+            if (candidate.verified) {
+                state.members.insert(sender.first);
+            } else if (!unresolved && now >= candidate.retryAfter) {
+                unresolved = sender;
+                candidate.retryAfter = now + 15s;
+            }
+        }
+    }
+    if (!unresolved || !sameContainer(*unresolved, *state.container)) return;
+    const std::lock_guard lock(state.mutex);
+    const auto candidate = state.candidates.find(*unresolved);
+    if (candidate == state.candidates.end() ||
+        airpods::Clock::now() - candidate->second.seen > airpods::readingLifetime) return;
+    candidate->second.verified = true;
+    state.members.insert(unresolved->first);
+    merge(state, unresolved->first, candidate->second.report, candidate->second.seen);
 }
 
 ApBlePart snapshotPart(const airpods::PairSide& part, airpods::Clock::time_point now, bool earbud) {
@@ -58,8 +155,7 @@ ApBlePart snapshotPart(const airpods::PairSide& part, airpods::Clock::time_point
 } // namespace
 
 struct ApBleMonitor {
-    explicit ApBleMonitor(std::set<unsigned long long> members)
-        : state(std::make_shared<Observation>(std::move(members))) {}
+    std::shared_ptr<Observation> state = std::make_shared<Observation>();
 
     void start() {
         watcher.ScanningMode(BluetoothLEScanningMode::Active);
@@ -89,7 +185,6 @@ struct ApBleMonitor {
         watcher.Stop();
     }
 
-    std::shared_ptr<Observation> state;
     BluetoothLEAdvertisementWatcher watcher;
     BluetoothLEAdvertisementWatcher::Received_revoker received;
     BluetoothLEAdvertisementWatcher::Stopped_revoker stopped;
@@ -106,7 +201,34 @@ int32_t ap_ble_open(const uint64_t* members, uint32_t count, ApBleMonitor** moni
             verified.insert(members[index]);
         }
         Apartment apartment;
-        auto candidate = std::make_unique<ApBleMonitor>(std::move(verified));
+        auto candidate = std::make_unique<ApBleMonitor>();
+        candidate->state->members = std::move(verified);
+        candidate->start();
+        *monitor = candidate.release();
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+}
+
+int32_t ap_ble_open_for_device(uint64_t address, ApBleMonitor** monitor) {
+    if (!monitor) return E_POINTER;
+    *monitor = nullptr;
+    if (address == 0 || address >> 48) return E_INVALIDARG;
+    try {
+        Apartment apartment;
+        auto candidate = std::make_unique<ApBleMonitor>();
+        candidate->state->selected = address;
+        try {
+            const auto deadline = airpods::Clock::now() + 1200ms;
+            const auto device = airpods::awaitResult(BluetoothDevice::FromBluetoothAddressAsync(address), deadline);
+            if (device) {
+                const auto container = airpods::associationContainer(device.DeviceId(), deadline);
+                if (!IsEqualGUID(container, GUID{})) candidate->state->container = container;
+            }
+        } catch (const winrt::hresult_error&) {
+            // A matching public address can still be observed without a Windows container.
+        }
         candidate->start();
         *monitor = candidate.release();
         return S_OK;
@@ -119,6 +241,7 @@ int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot) {
     if (!monitor || !snapshot) return E_POINTER;
     try {
         const auto& state = monitor->state;
+        resolveAdvertisement(*state);
         const std::lock_guard lock(state->mutex);
         if (state->stopped) return HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_AVAILABLE);
         const auto now = airpods::Clock::now();

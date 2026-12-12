@@ -32,14 +32,6 @@
         <TextBlock Text="{Binding Feedback}" MinHeight="32" TextWrapping="Wrap" />
         <StackPanel IsVisible="{Binding Live.HasDevice}" Spacing="8">
             <TextBlock Text="Battery and ear status" FontSize="17" FontWeight="SemiBold" />
-            <StackPanel IsVisible="{Binding Live.NeedsAddresses}" Spacing="4">
-                <Label Content="Verified BLE addresses" Target="{Binding #BleMembers}" />
-                <TextBox x:Name="BleMembers" Text="{Binding Live.Members}" IsEnabled="{Binding Live.CanEdit}"
-                         PlaceholderText="Comma-separated BLE addresses" />
-                <TextBlock Text="Use the addresses from the BLE scan for this pair."
-                           TextWrapping="Wrap" />
-            </StackPanel>
-            <Button Content="{Binding Live.Action}" IsEnabled="{Binding Live.CanToggle}" Click="ToggleLive" />
             <Grid ColumnDefinitions="48,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="5">
                 <TextBlock Text="Left" FontWeight="SemiBold" />
                 <TextBlock Grid.Column="1" Text="{Binding Live.Left}" TextWrapping="Wrap" />

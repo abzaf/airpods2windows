@@ -22,6 +22,9 @@ typedef struct ApBleSnapshot {
 // Supply caller-verified BLE advertiser addresses, separate from Classic pairing.
 // All snapshot fields use -1 for missing or expired data. Case inEar is unused.
 __declspec(dllexport) int32_t ap_ble_open(const uint64_t* members, uint32_t count, ApBleMonitor** monitor);
+// Automatically associate advertisements with the selected paired Classic device.
+__declspec(dllexport) int32_t ap_ble_open_for_device(uint64_t address, ApBleMonitor** monitor);
+// Automatic association can query Windows. Read on an MTA worker.
 __declspec(dllexport) int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot);
 // Call on an MTA worker. The caller must keep the monitor alive during reads.
 __declspec(dllexport) void ap_ble_close(ApBleMonitor* monitor);

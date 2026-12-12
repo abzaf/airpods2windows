@@ -12,6 +12,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
+#include "device-identity.h"
 #include <algorithm>
 #include <chrono>
 #include <thread>
@@ -71,18 +72,6 @@ std::vector<BLUETOOTH_DEVICE_INFO> paired() {
     return result;
 }
 
-template<typename Operation>
-auto awaitResult(const Operation& operation, Clock::time_point deadline) {
-    const auto remaining = std::chrono::duration_cast<winrt::Windows::Foundation::TimeSpan>(
-        std::max(Clock::duration::zero(), deadline - Clock::now()));
-    if (operation.wait_for(remaining)
-        == winrt::Windows::Foundation::AsyncStatus::Started) {
-        operation.Cancel();
-        check_hresult(timeoutResult);
-    }
-    return operation.GetResults();
-}
-
 GUID container(uint64_t address, Clock::time_point deadline) {
     using namespace winrt::Windows::Devices;
     if (address == 0 || (address >> 48) != 0) check_hresult(E_INVALIDARG);
@@ -91,20 +80,9 @@ GUID container(uint64_t address, Clock::time_point deadline) {
         return device.Address.ullLong == address;
     })) check_hresult(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
 
-    const auto device = awaitResult(Bluetooth::BluetoothDevice::FromBluetoothAddressAsync(address), deadline);
+    const auto device = airpods::awaitResult(Bluetooth::BluetoothDevice::FromBluetoothAddressAsync(address), deadline);
     if (!device) check_hresult(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
-    const auto info = awaitResult(Enumeration::DeviceInformation::CreateFromIdAsync(
-        device.DeviceId(), { L"System.Devices.Aep.ContainerId" },
-        Enumeration::DeviceInformationKind::AssociationEndpoint), deadline);
-    if (!info) check_hresult(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
-    const auto value = info.Properties().TryLookup(L"System.Devices.Aep.ContainerId");
-    if (!value) check_hresult(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
-    if (auto property = value.try_as<winrt::Windows::Foundation::IPropertyValue>();
-        property && property.Type() == winrt::Windows::Foundation::PropertyType::Guid)
-        return winrt::unbox_value<winrt::guid>(value);
-    GUID result{};
-    check_hresult(CLSIDFromString(winrt::unbox_value<winrt::hstring>(value).c_str(), &result));
-    return result;
+    return airpods::associationContainer(device.DeviceId(), deadline);
 }
 
 ComPtr<IMMDeviceEnumerator> enumerator() {
