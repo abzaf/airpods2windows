@@ -1,7 +1,6 @@
 // Standalone Windows 11 C++/WinRT BLE advertisement inspector. See README.md.
 #define NOMINMAX
 #include "AirPods.Native/pods-report.h"
-#include "AirPods.Native/aap-device-id.h"
 #include <windows.h>
 #include <bluetoothapis.h>
 #include <setupapi.h>
@@ -961,16 +960,14 @@ struct AapHandle {
     AapHandle& operator=(const AapHandle&) = delete;
 };
 
-// Select the service by the remote Classic address in its instance ID or ancestor.
+// Select the service by its BTHENUM classic-address ancestor before opening it.
 // Display names and nearby BLE addresses are not ownership evidence.
 std::wstring aapDevicePath(unsigned long long address) {
     HDEVINFO devices = SetupDiGetClassDevsW(&AapInterface, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
     if (devices == INVALID_HANDLE_VALUE) winrt::throw_last_error();
     struct DeviceList { HDEVINFO value; ~DeviceList() { SetupDiDestroyDeviceInfoList(value); } } cleanup{ devices };
     std::wostringstream expected;
-    expected << std::uppercase << std::hex << std::setw(12) << std::setfill(L'0') << address;
-    const auto remote = expected.str();
-    const auto classicNode = L"BTHENUM\\DEV_" + remote + L"\\";
+    expected << L"BTHENUM\\DEV_" << std::uppercase << std::hex << std::setw(12) << std::setfill(L'0') << address;
     for (DWORD index = 0;; ++index) {
         SP_DEVICE_INTERFACE_DATA interfaceData{ sizeof(SP_DEVICE_INTERFACE_DATA) };
         if (!SetupDiEnumDeviceInterfaces(devices, nullptr, &AapInterface, index, &interfaceData)) {
@@ -992,8 +989,8 @@ std::wstring aapDevicePath(unsigned long long address) {
             if (CM_Get_Device_IDW(node, id, MAX_DEVICE_ID_LEN, 0) != CR_SUCCESS) break;
             std::wstring instance(id);
             std::transform(instance.begin(), instance.end(), instance.begin(), [](wchar_t c) { return static_cast<wchar_t>(towupper(c)); });
-            if (airpods::isAapServiceFor(instance, remote) || instance.starts_with(classicNode))
-                return detail->DevicePath;
+            const auto prefix = expected.str();
+            if (instance.starts_with(prefix + L"\\")) return detail->DevicePath;
             DEVINST parent = 0;
             if (CM_Get_Parent(&parent, node, 0) != CR_SUCCESS) break;
             node = parent;
