@@ -40,10 +40,15 @@ panel starts automatically.
 Battery estimates use 10-percent steps. Case battery appears when relayed by a
 supported earbud advertisement. The DLL accepts reports associated with the
 selected Windows device container or sent from the pair's matching public
-address. If Windows cannot associate a private advertiser, those readings
-remain unknown. Unsupported packets and readings older than 15 seconds also
-show as unknown. The app updates the display while the window is open and
-stops monitoring the old pair when you change devices.
+address. If Windows cannot associate a private advertiser, choose **Identify my
+AirPods** and follow the on-screen steps using your left earbud. Keep the case
+closed during the check. When exactly one advertiser follows the sequence,
+its reports fill the panel. If that BLE address rotates and Windows cannot
+resolve the new one, run the check again.
+
+Unsupported packets and readings older than 15 seconds show as unknown.
+The app updates the display while the window is open and stops monitoring
+the old pair when you change devices.
 
 Run the decoder checks after the native build with:
 

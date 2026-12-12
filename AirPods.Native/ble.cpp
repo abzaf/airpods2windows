@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "ble.h"
 #include "pods-report.h"
+#include "ear-check.h"
 #include <windows.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -35,6 +36,8 @@ struct Observation {
     std::map<Advertiser, Candidate> candidates;
     std::mutex mutex;
     airpods::PairState pair;
+    airpods::EarCheck<Advertiser> earCheck;
+    std::optional<Advertiser> confirmedSender;
     airpods::Clock::time_point lastMerge{};
     bool stopped = false;
 };
@@ -64,15 +67,19 @@ void observe(Observation& state, Advertiser sender, const airpods::PodsReport& r
         merge(state, address, report, now);
         return;
     }
-    if (!state.container || report.model != 0x2027 || type == BluetoothAddressType::Unspecified) return;
+    if (report.model != 0x2027) return;
     auto candidate = state.candidates.find(sender);
     if (candidate == state.candidates.end()) {
         if (state.candidates.size() >= 64) return;
-        state.candidates.emplace(sender, Candidate{ report, now });
-        return;
+        candidate = state.candidates.emplace(sender, Candidate{ report, now }).first;
+        if (state.confirmedSender == sender) {
+            candidate->second.verified = true;
+            state.members.insert(address);
+        }
     }
     candidate->second.report = report;
     candidate->second.seen = now;
+    state.earCheck.observe(sender, report, now);
     if (candidate->second.verified) merge(state, address, report, now);
 }
 
@@ -108,7 +115,7 @@ bool sameContainer(const Advertiser& sender, const GUID& selected) {
 }
 
 void resolveAdvertisement(Observation& state) {
-    if (!state.container) return;
+    if (state.selected == 0) return;
     std::optional<Advertiser> unresolved;
     {
         const std::lock_guard lock(state.mutex);
@@ -125,12 +132,22 @@ void resolveAdvertisement(Observation& state) {
             state.pair.contributors.erase(it->first);
             it = state.pair.memberSeen.erase(it);
         }
-        // Only addresses currently associated with the selected device can be merged.
+        // Only addresses associated by Windows or confirmed by the ear check can be merged.
         state.members.clear();
+        if (const auto confirmed = state.earCheck.advance(now)) {
+            const auto candidate = state.candidates.find(*confirmed);
+            if (candidate != state.candidates.end()) {
+                candidate->second.verified = true;
+                state.confirmedSender = *confirmed;
+                state.members.insert(confirmed->first);
+                merge(state, confirmed->first, candidate->second.report, candidate->second.seen);
+            }
+        }
         for (auto& [sender, candidate] : state.candidates) {
             if (candidate.verified) {
                 state.members.insert(sender.first);
-            } else if (!unresolved && now >= candidate.retryAfter) {
+            } else if (state.container && sender.second != BluetoothAddressType::Unspecified &&
+                       !unresolved && now >= candidate.retryAfter) {
                 unresolved = sender;
                 candidate.retryAfter = now + 15s;
             }
@@ -248,6 +265,30 @@ int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot) {
         const auto& sides = state->pair.sides;
         *snapshot = { snapshotPart(sides[0], now, true), snapshotPart(sides[1], now, true),
                       snapshotPart(sides[2], now, false) };
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+}
+
+int32_t ap_ble_begin_ear_check(ApBleMonitor* monitor) {
+    if (!monitor || monitor->state->selected == 0) return E_INVALIDARG;
+    try {
+        const auto& state = monitor->state;
+        const std::lock_guard lock(state->mutex);
+        state->earCheck.start(airpods::Clock::now());
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+}
+
+int32_t ap_ble_get_ear_step(ApBleMonitor* monitor, int32_t* step) {
+    if (!monitor || !step) return E_POINTER;
+    try {
+        const auto& state = monitor->state;
+        const std::lock_guard lock(state->mutex);
+        *step = static_cast<int32_t>(state->earCheck.step());
         return S_OK;
     } catch (...) {
         return winrt::to_hresult();

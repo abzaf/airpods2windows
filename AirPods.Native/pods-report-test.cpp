@@ -1,4 +1,5 @@
 #include "pods-report.h"
+#include "ear-check.h"
 #include <cstdio>
 
 int main() {
@@ -39,5 +40,40 @@ int main() {
         pair.sides[2].batteryAt(now + 16s) || pair.sides[2].hasStatusAt(now + 16s)) {
         std::fputs("Direct readings were replaced or stale readings survived.\n", stderr);
         return 4;
+    }
+
+    EarCheck<int> check;
+    auto both = *report;
+    both.charging = {};
+    both.inEar = { true, true };
+    auto leftOut = both;
+    leftOut.inEar[0] = false;
+    check.start(now);
+    check.observe(1, both, now);
+    check.observe(2, both, now);
+    check.advance(now + 2s);
+    check.observe(1, leftOut, now + 3s);
+    check.advance(now + 5s);
+    check.observe(2, both, now + 6s);
+    check.observe(1, both, now + 6s);
+    if (check.advance(now + 8s) != 1 || check.step() != EarStep::matched) {
+        std::fputs("Ear check accepted a candidate that did not follow all steps.\n", stderr);
+        return 5;
+    }
+
+    check.start(now);
+    for (int device : {1, 2}) check.observe(device, both, now);
+    check.advance(now + 2s);
+    for (int device : {1, 2}) check.observe(device, leftOut, now + 3s);
+    check.advance(now + 5s);
+    for (int device : {1, 2}) check.observe(device, both, now + 6s);
+    if (check.advance(now + 8s) || check.step() != EarStep::failed) {
+        std::fputs("Ear check guessed between multiple matching devices.\n", stderr);
+        return 6;
+    }
+    check.start(now);
+    if (check.advance(now + 60s) || check.step() != EarStep::failed) {
+        std::fputs("Ear check did not time out.\n", stderr);
+        return 7;
     }
 }

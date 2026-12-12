@@ -41,4 +41,5 @@ public sealed partial class MainWindow : Window
     private async void Reload(object? sender, RoutedEventArgs args) => await ViewModel.RefreshAsync();
     private async void Connect(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(true);
     private async void Release(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(false);
+    private void IdentifyAirPods(object? sender, RoutedEventArgs args) => ViewModel.Live.Identify();
 }

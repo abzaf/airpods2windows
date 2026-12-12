@@ -41,6 +41,7 @@
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Live.Case}" TextWrapping="Wrap" />
             </Grid>
             <TextBlock Text="{Binding Live.Message}" TextWrapping="Wrap" />
+            <Button Content="Identify my AirPods" IsVisible="{Binding Live.CanIdentify}" Click="IdentifyAirPods" />
         </StackPanel>
     </StackPanel>
 </Window>

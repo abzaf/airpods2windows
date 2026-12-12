@@ -26,6 +26,9 @@ __declspec(dllexport) int32_t ap_ble_open(const uint64_t* members, uint32_t coun
 __declspec(dllexport) int32_t ap_ble_open_for_device(uint64_t address, ApBleMonitor** monitor);
 // Automatic association can query Windows. Read on an MTA worker.
 __declspec(dllexport) int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot);
+// Optional fallback when Windows cannot link the private advertiser to the pair.
+__declspec(dllexport) int32_t ap_ble_begin_ear_check(ApBleMonitor* monitor);
+__declspec(dllexport) int32_t ap_ble_get_ear_step(ApBleMonitor* monitor, int32_t* step);
 // Call on an MTA worker. The caller must keep the monitor alive during reads.
 __declspec(dllexport) void ap_ble_close(ApBleMonitor* monitor);
 
