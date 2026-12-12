@@ -1,0 +1,31 @@
+#pragma once
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct ApBleMonitor ApBleMonitor;
+
+typedef struct ApBlePart {
+    int32_t battery;
+    int32_t charging;
+    int32_t inEar;
+} ApBlePart;
+
+typedef struct ApBleSnapshot {
+    ApBlePart left;
+    ApBlePart right;
+    ApBlePart chargingCase;
+} ApBleSnapshot;
+
+// Supply caller-verified BLE advertiser addresses, separate from Classic pairing.
+// All snapshot fields use -1 for missing or expired data. Case inEar is unused.
+__declspec(dllexport) int32_t ap_ble_open(const uint64_t* members, uint32_t count, ApBleMonitor** monitor);
+__declspec(dllexport) int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot);
+// Call on an MTA worker. The caller must keep the monitor alive during reads.
+__declspec(dllexport) void ap_ble_close(ApBleMonitor* monitor);
+
+#ifdef __cplusplus
+}
+#endif

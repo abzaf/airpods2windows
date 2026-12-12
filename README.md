@@ -31,6 +31,33 @@ state while a device is selected. **Refresh** also reloads the paired-device
 list. Use **Connect to Windows** to pull audio, then play something to verify the
 output. Use **Release from Windows**, then start playback on the iPhone.
 
+## Live battery and ear status
+
+Choose your paired AirPods Pro 3. Enter the BLE advertiser addresses you have
+verified for those earbuds, then click **Start live status**. These addresses
+can rotate and are separate from the Bluetooth address in the device picker.
+The app uses them for the current selection and does not save them.
+
+To identify advertisers, run the standalone scan with the paired address from
+the picker. Observe which advertised addresses respond when you take your own
+earbuds out of the case or reinsert them. Only enter addresses you can verify.
+
+~~~powershell
+& .\build\native\Release\applePodsPro.exe 30 pods --device AABBCCDDEEFF
+~~~
+
+Battery estimates use 10-percent steps. Case battery appears when relayed by a
+supported earbud advertisement. Missing readings and readings older than 15
+seconds show as unknown. Unsupported advertisements are ignored. The app
+updates the display every two seconds and stops scanning when you change
+devices, click **Stop live status**, or close the window.
+
+Run the decoder checks after the native build with:
+
+~~~powershell
+& (Join-Path (Split-Path $cmake) 'ctest.exe') --test-dir build/native -C Release --output-on-failure
+~~~
+
 ## Components
 
 - **AirPods.Native** builds the x64 DLL. It maps a paired Bluetooth address to
@@ -38,13 +65,13 @@ output. Use **Release from Windows**, then start playback on the iPhone.
   when state already matches. Reconnect requests capture before playback and
   waits only for playback activation. A timeout limits asynchronous lookups
   and endpoint polling. A synchronous driver call can take longer.
-- **AirPods.Interop** calls the five versioned C exports on .NET worker threads.
-  It also provides a simulated device for UI testing.
+- **AirPods.Interop** wraps the native C exports, owns the BLE watcher handle,
+  and provides simulated devices and BLE readings for UI testing.
 - **AirPods.Desktop** is the Avalonia 12 window. It checks selected-device state
   every two seconds when the window is open and no switch is running.
-- **applePodsPro.cpp** is the separate BLE discovery and diagnostics program
-  imported from commit `efd9cff`. Its battery and ear detection data are not yet
-  exposed by the DLL. The native build also produces
+- **applePodsPro.cpp** is the standalone BLE discovery and diagnostics program
+  imported from commit `efd9cff`. It shares its advertisement decoder and pair
+  aggregation with the DLL. The native build also produces
   `build/native/Release/applePodsPro.exe`.
 
 The original CLI and Win32 window are available at Git commit `ce94d96`.

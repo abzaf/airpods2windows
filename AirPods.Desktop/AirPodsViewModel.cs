@@ -16,6 +16,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public bool IsMock { get; } = mock;
+    public LiveStatusViewModel Live { get; } = new(mock ? new MockBleService() : new NativeBleService(), mock);
     public BluetoothDevice[] Devices { get => devices; private set => Set(ref devices, value); }
     public string Playback { get => playback; private set => Set(ref playback, value); }
     public string Feedback { get => feedback; private set => Set(ref feedback, value); }
@@ -30,7 +31,11 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
             if (!Set(ref selected, value)) return;
             revision++;
             Playback = value is null ? "" : "Checking Windows playback…";
-            if (!busy) Feedback = "";
+            if (!busy)
+            {
+                Feedback = "";
+                Live.SelectDevice(value?.Address);
+            }
             Changed(nameof(CanSwitch));
             _ = CheckPlaybackAsync();
         }
@@ -45,7 +50,8 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
         {
             ulong? previous = Selected?.Address;
             Devices = await service.GetDevicesAsync();
-            Selected = Devices.FirstOrDefault(device => device.Address == previous);
+            Selected = Devices.FirstOrDefault(device => device.Address == previous)
+                ?? (IsMock ? Devices.FirstOrDefault() : null);
             Feedback = Devices.Length == 0 ? "Pair your AirPods in Windows Settings, then refresh." : "";
         }
         catch (Exception error)
@@ -55,6 +61,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
         finally
         {
             SetBusy(false);
+            Live.SelectDevice(Selected?.Address);
         }
         await CheckPlaybackAsync();
     }
