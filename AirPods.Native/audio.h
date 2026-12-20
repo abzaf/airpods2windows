@@ -18,6 +18,8 @@ __declspec(dllexport) uint32_t ap_get_api_version(void);
 // returns HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) and the required count.
 __declspec(dllexport) int32_t ap_get_devices(ApDevice* devices, uint32_t capacity, uint32_t* count);
 __declspec(dllexport) int32_t ap_get_state(uint64_t address, int32_t* active);
+__declspec(dllexport) int32_t ap_get_connection_state(uint64_t address, int32_t* playbackActive,
+                                                     int32_t* bluetoothConnected);
 __declspec(dllexport) int32_t ap_connect(uint64_t address);
 __declspec(dllexport) int32_t ap_disconnect(uint64_t address);
 

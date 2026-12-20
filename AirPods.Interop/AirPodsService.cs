@@ -7,10 +7,13 @@ public sealed record BluetoothDevice(ulong Address, string Name)
     public string Label => $"{Name} ({Address:X12})";
 }
 
+public readonly record struct AirPodsConnectionState(bool PlaybackActive, bool BluetoothConnected);
+
 public interface IAirPodsService
 {
     Task<BluetoothDevice[]> GetDevicesAsync();
     Task<bool> GetPlaybackStateAsync(ulong address);
+    Task<AirPodsConnectionState> GetConnectionStateAsync(ulong address);
     Task SetPlaybackStateAsync(ulong address, bool connected);
 }
 
@@ -34,6 +37,8 @@ public sealed partial class NativeAirPodsService : IAirPodsService
     private static unsafe partial int GetDevices(NativeDevice* output, uint capacity, out uint count);
     [LibraryImport(Library, EntryPoint = "ap_get_state")]
     private static partial int GetState(ulong address, out int active);
+    [LibraryImport(Library, EntryPoint = "ap_get_connection_state")]
+    private static partial int GetConnectionState(ulong address, out int playback, out int bluetooth);
     [LibraryImport(Library, EntryPoint = "ap_connect")]
     private static partial int Connect(ulong address);
     [LibraryImport(Library, EntryPoint = "ap_disconnect")]
@@ -45,6 +50,12 @@ public sealed partial class NativeAirPodsService : IAirPodsService
     {
         Check(GetState(address, out var active));
         return active != 0;
+    });
+
+    public Task<AirPodsConnectionState> GetConnectionStateAsync(ulong address) => Task.Run(() =>
+    {
+        Check(GetConnectionState(address, out var playback, out var bluetooth));
+        return new AirPodsConnectionState(playback != 0, bluetooth != 0);
     });
 
     public Task SetPlaybackStateAsync(ulong address, bool connected) => Task.Run(() =>
@@ -93,6 +104,8 @@ public sealed class MockAirPodsService : IAirPodsService
 
     public Task<BluetoothDevice[]> GetDevicesAsync() => Task.FromResult(Devices);
     public Task<bool> GetPlaybackStateAsync(ulong address) => Task.FromResult(connected);
+    public Task<AirPodsConnectionState> GetConnectionStateAsync(ulong address) =>
+        Task.FromResult(new AirPodsConnectionState(connected, connected));
 
     public async Task SetPlaybackStateAsync(ulong address, bool connected)
     {

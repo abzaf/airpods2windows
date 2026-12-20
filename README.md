@@ -28,10 +28,10 @@ has been built. To try the interface with simulated hardware, run:
 
 Choose the AirPods by name and Bluetooth address. The window checks playback
 state while a device is selected. **Refresh** also reloads the paired-device
-list. Use **Connect to Windows** to pull audio, then play something to verify the
-output. **Release from Windows** releases the selected device's audio endpoints
-and disconnects its Bluetooth link while keeping the pairing. Then start
-playback on the iPhone.
+list. **Connect to Windows** is available when Windows playback is inactive.
+**Release from Windows** is available while Windows playback or Bluetooth is
+connected. Release disconnects the audio endpoints and Bluetooth link while
+keeping the pairing. To switch back, select the AirPods on your iPhone.
 
 ## Live battery and ear status
 

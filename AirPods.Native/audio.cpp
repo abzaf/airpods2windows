@@ -75,7 +75,8 @@ std::vector<BLUETOOTH_DEVICE_INFO> paired() {
     return result;
 }
 
-GUID container(uint64_t address, Clock::time_point deadline) {
+winrt::Windows::Devices::Bluetooth::BluetoothDevice pairedBluetoothDevice(
+    uint64_t address, Clock::time_point deadline) {
     using namespace winrt::Windows::Devices;
     if (address == 0 || (address >> 48) != 0) check_hresult(E_INVALIDARG);
     const auto devices = paired();
@@ -85,6 +86,11 @@ GUID container(uint64_t address, Clock::time_point deadline) {
 
     const auto device = airpods::awaitResult(Bluetooth::BluetoothDevice::FromBluetoothAddressAsync(address), deadline);
     if (!device) check_hresult(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
+    return device;
+}
+
+GUID container(uint64_t address, Clock::time_point deadline) {
+    const auto device = pairedBluetoothDevice(address, deadline);
     return airpods::associationContainer(device.DeviceId(), deadline);
 }
 
@@ -266,12 +272,22 @@ int32_t ap_get_devices(ApDevice* devices, uint32_t capacity, uint32_t* count) {
 }
 
 int32_t ap_get_state(uint64_t address, int32_t* state) {
-    if (!state) return E_POINTER;
-    *state = 0;
+    int32_t bluetoothConnected = 0;
+    return ap_get_connection_state(address, state, &bluetoothConnected);
+}
+
+int32_t ap_get_connection_state(uint64_t address, int32_t* playbackActive, int32_t* bluetoothConnected) {
+    if (!playbackActive || !bluetoothConnected) return E_POINTER;
+    *playbackActive = 0;
+    *bluetoothConnected = 0;
     return call([&] {
-        const auto target = container(address, Clock::now() + 30s);
+        const auto deadline = Clock::now() + 30s;
+        const auto device = pairedBluetoothDevice(address, deadline);
+        const auto target = airpods::associationContainer(device.DeviceId(), deadline);
         const auto audio = enumerator();
-        *state = active(endpoints(audio.Get(), target)) ? 1 : 0;
+        *playbackActive = active(endpoints(audio.Get(), target)) ? 1 : 0;
+        using winrt::Windows::Devices::Bluetooth::BluetoothConnectionStatus;
+        *bluetoothConnected = device.ConnectionStatus() == BluetoothConnectionStatus::Connected ? 1 : 0;
     });
 }
 

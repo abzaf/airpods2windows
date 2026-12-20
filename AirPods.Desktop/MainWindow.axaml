@@ -112,9 +112,11 @@
                                 IsEnabled="{Binding CanRefresh}" Click="Reload" />
                     </Grid>
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
-                        <Button Classes="action primary" Content="Connect to Windows" IsEnabled="{Binding CanSwitch}" Click="Connect" />
-                        <Button Classes="action" Content="Release from Windows" IsEnabled="{Binding CanSwitch}" Click="Release" />
+                        <Button Classes="action primary" Content="Connect to Windows" IsEnabled="{Binding CanConnect}" Click="Connect" />
+                        <Button Classes="action" Content="Release from Windows" IsEnabled="{Binding CanRelease}" Click="Release" />
                     </WrapPanel>
+                    <TextBlock Text="To switch to iPhone, release here and select your AirPods on your iPhone."
+                               Classes="muted" IsVisible="{Binding HasSelection}" />
                     <TextBlock Text="{Binding Feedback}" Classes="muted" IsVisible="{Binding HasFeedback}" />
                 </StackPanel>
             </Border>

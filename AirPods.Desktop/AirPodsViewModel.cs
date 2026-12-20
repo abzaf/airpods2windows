@@ -9,8 +9,9 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     private BluetoothDevice[] devices = [];
     private BluetoothDevice? selected;
     private bool busy;
-    private bool checking;
+    private int? checkingRevision;
     private int revision;
+    private AirPodsConnectionState? connection;
     private string playback = "";
     private string feedback = "";
 
@@ -28,7 +29,9 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     public bool HasSelection => Selected is not null;
     public string DeviceTitle => Selected?.Name ?? "AirPods Switcher";
     public bool CanRefresh => !busy;
-    public bool CanSwitch => !busy && Selected is not null;
+    public bool CanConnect => !busy && connection is { PlaybackActive: false };
+    public bool CanRelease => !busy &&
+        (connection is { BluetoothConnected: true } or { PlaybackActive: true });
 
     public BluetoothDevice? Selected
     {
@@ -37,13 +40,12 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
         {
             if (!Set(ref selected, value)) return;
             revision++;
-            Playback = value is null ? "" : "Checking Windows playback…";
+            ShowConnection(null, value is null ? "" : "Checking Windows connection…");
             if (!busy)
             {
                 Feedback = "";
                 Live.SelectDevice(value?.Address);
             }
-            Changed(nameof(CanSwitch));
             Changed(nameof(HasSelection));
             Changed(nameof(DeviceTitle));
             _ = CheckPlaybackAsync();
@@ -82,34 +84,48 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
 
     public async Task CheckPlaybackAsync()
     {
-        if (busy || checking || Selected is not { } device) return;
-        checking = true;
+        if (busy || checkingRevision == revision || Selected is not { } device) return;
         int started = revision;
+        checkingRevision = started;
         try
         {
-            bool connected = await service.GetPlaybackStateAsync(device.Address);
-            if (started == revision) ShowPlayback(connected);
-        }
-        catch (Exception)
-        {
-            if (started == revision) Playback = "Windows playback status unavailable";
+            await ReadConnectionAsync(device.Address, started);
         }
         finally
         {
-            checking = false;
+            if (checkingRevision == started) checkingRevision = null;
+        }
+    }
+
+    private async Task ReadConnectionAsync(ulong address, int started)
+    {
+        try
+        {
+            var state = await service.GetConnectionStateAsync(address);
+            if (started == revision)
+            {
+                string status = state.PlaybackActive ? "Connected to Windows" :
+                    state.BluetoothConnected ? "Bluetooth connected · Windows playback inactive" :
+                    "Not connected to Windows for playback";
+                ShowConnection(state, status);
+            }
+        }
+        catch (Exception)
+        {
+            if (started == revision) ShowConnection(null, "Windows connection status unavailable");
         }
     }
 
     public async Task SwitchAsync(bool connected)
     {
-        if (!CanSwitch || Selected is not { } device) return;
+        if (!(connected ? CanConnect : CanRelease) || Selected is not { } device) return;
         SetBusy(true);
+        int started = revision;
         Feedback = connected ? "Connecting to Windows…" : "Releasing from Windows…";
         try
         {
             await service.SetPlaybackStateAsync(device.Address, connected);
-            ShowPlayback(connected);
-            Feedback = connected ? "Play audio to verify the output." : "Start playback on your iPhone.";
+            Feedback = connected ? "Play audio to verify the output." : "";
         }
         catch (Exception error)
         {
@@ -117,6 +133,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
         }
         finally
         {
+            await ReadConnectionAsync(device.Address, started);
             SetBusy(false);
         }
     }
@@ -124,15 +141,26 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     private static string ErrorMessage(Exception error) => error is DllNotFoundException or BadImageFormatException
         ? "Build the Windows x64 DLL and place it beside the app." : error.Message;
 
-    private void ShowPlayback(bool connected) =>
-        Playback = connected ? "Connected to Windows" : "Not connected to Windows for playback";
+    private void ShowConnection(AirPodsConnectionState? value, string status)
+    {
+        bool changed = connection != value;
+        connection = value;
+        Playback = status;
+        if (changed) UpdateActions();
+    }
+
+    private void UpdateActions()
+    {
+        Changed(nameof(CanConnect));
+        Changed(nameof(CanRelease));
+    }
 
     private void SetBusy(bool value)
     {
         busy = value;
         if (value) revision++;
         Changed(nameof(CanRefresh));
-        Changed(nameof(CanSwitch));
+        UpdateActions();
     }
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
