@@ -4,7 +4,7 @@
         xmlns:interop="using:AirPods.Interop"
         x:Class="AirPods.Desktop.MainWindow"
         x:DataType="local:AirPodsViewModel"
-        Title="AirPods Switcher" Width="582" MinWidth="410" MaxHeight="760"
+        Title="AirPods Switcher" Width="570" MinWidth="390" MaxHeight="760"
         SizeToContent="Height" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowSurface}" Foreground="{DynamicResource MainText}">
     <Window.Styles>
@@ -12,13 +12,6 @@
             <Setter Property="Background" Value="{DynamicResource PanelSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="20" />
-            <Setter Property="Padding" Value="20" />
-        </Style>
-        <Style Selector="Border.reading">
-            <Setter Property="Background" Value="{DynamicResource ReadingSurface}" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="12" />
         </Style>
         <Style Selector="TextBlock.muted">
             <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
@@ -26,9 +19,15 @@
             <Setter Property="FontSize" Value="13" />
         </Style>
         <Style Selector="TextBlock.percent">
-            <Setter Property="FontSize" Value="23" />
+            <Setter Property="FontSize" Value="24" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="ProgressBar.battery">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="7" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource BatteryFill}" />
+            <Setter Property="Background" Value="{DynamicResource ReadingSurface}" />
         </Style>
         <Style Selector="Button.action">
             <Setter Property="CornerRadius" Value="10" />
@@ -40,18 +39,68 @@
         </Style>
     </Window.Styles>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24" Spacing="14">
-            <StackPanel Margin="4,4,4,2" Spacing="4">
-                <TextBlock Text="AirPods Switcher" FontSize="30" FontWeight="SemiBold" />
-                <TextBlock Text="Simulated device" Classes="muted" IsVisible="{Binding IsMock}" />
-            </StackPanel>
-            <Border Classes="panel">
-                <StackPanel Spacing="12">
+        <StackPanel Margin="20" Spacing="12">
+            <Border Classes="panel" CornerRadius="26" Padding="20,24,20,18">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding DeviceTitle}" FontSize="30" FontWeight="SemiBold"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="Simulated device" Classes="muted" TextAlignment="Center"
+                                   IsVisible="{Binding IsMock}" />
+                    </StackPanel>
+                    <Image Source="avares://AirPods.Desktop/Assets/earbuds-and-case.png"
+                           Height="240" Stretch="Uniform" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="16" MaxWidth="360"
+                          IsVisible="{Binding Live.HasMatchedReadings}">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center" IsVisible="{Binding Live.HasLeftReading}">
+                                <TextBlock Text="Left earbud" Classes="muted" HorizontalAlignment="Center" />
+                                <StackPanel Spacing="4" IsVisible="{Binding Live.HasLeftBattery}">
+                                    <ProgressBar Classes="battery" Value="{Binding Live.LeftPercent, Mode=OneWay}"
+                                                 AutomationProperties.Name="Left earbud battery estimate" />
+                                    <TextBlock Text="{Binding Live.LeftPercent, StringFormat='~{0}%'}"
+                                               Classes="percent" HorizontalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Live.Left}" Classes="muted" TextAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="3" HorizontalAlignment="Center" IsVisible="{Binding Live.HasRightReading}">
+                                <TextBlock Text="Right earbud" Classes="muted" HorizontalAlignment="Center" />
+                                <StackPanel Spacing="4" IsVisible="{Binding Live.HasRightBattery}">
+                                    <ProgressBar Classes="battery" Value="{Binding Live.RightPercent, Mode=OneWay}"
+                                                 AutomationProperties.Name="Right earbud battery estimate" />
+                                    <TextBlock Text="{Binding Live.RightPercent, StringFormat='~{0}%'}"
+                                               Classes="percent" HorizontalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Live.Right}" Classes="muted" TextAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Column="1" Spacing="3" HorizontalAlignment="Center" IsVisible="{Binding Live.HasCaseReading}">
+                            <TextBlock Text="Charging case" Classes="muted" HorizontalAlignment="Center" />
+                            <StackPanel Spacing="4" IsVisible="{Binding Live.HasCaseBattery}">
+                                <ProgressBar Classes="battery" Value="{Binding Live.CasePercent, Mode=OneWay}"
+                                             AutomationProperties.Name="Case battery estimate" />
+                                <TextBlock Text="{Binding Live.CasePercent, StringFormat='~{0}%'}"
+                                           Classes="percent" HorizontalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Live.Case}" Classes="muted" TextAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Border Background="{DynamicResource ReadingSurface}" CornerRadius="12" Padding="14,9"
+                            HorizontalAlignment="Center" IsVisible="{Binding HasSelection}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Pair connection" Classes="muted" TextAlignment="Center" />
+                            <TextBlock Text="{Binding Playback}" FontWeight="SemiBold"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Border Classes="panel" CornerRadius="16" Padding="16">
+                <StackPanel Spacing="10">
                     <Label Content="Paired Bluetooth device" Target="{Binding #DevicePicker}" Padding="0" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <ComboBox x:Name="DevicePicker" ItemsSource="{Binding Devices}" HorizontalAlignment="Stretch"
                                   SelectedItem="{Binding Selected}" IsEnabled="{Binding CanRefresh}"
-                                  SelectionChanged="DeviceChanged"
                                   PlaceholderText="Choose a device">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="interop:BluetoothDevice">
@@ -62,57 +111,13 @@
                         <Button Grid.Column="1" Classes="action" Content="Refresh"
                                 IsEnabled="{Binding CanRefresh}" Click="Reload" />
                     </Grid>
-                    <TextBlock Text="{Binding Playback}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
                         <Button Classes="action primary" Content="Connect to Windows" IsEnabled="{Binding CanSwitch}" Click="Connect" />
                         <Button Classes="action" Content="Release from Windows" IsEnabled="{Binding CanSwitch}" Click="Release" />
                     </WrapPanel>
-                    <TextBlock Text="{Binding Feedback}" Classes="muted" />
+                    <TextBlock Text="{Binding Feedback}" Classes="muted" IsVisible="{Binding HasFeedback}" />
                 </StackPanel>
             </Border>
-            <Border Classes="panel" IsVisible="{Binding Live.HasDevice}">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Battery and ear status" FontSize="18" FontWeight="SemiBold" />
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Border Classes="reading">
-                            <StackPanel Spacing="5">
-                                <TextBlock Text="Left" Classes="muted" />
-                                <TextBlock Text="{Binding Live.LeftBattery}" Classes="percent" />
-                                <TextBlock Text="{Binding Live.Left}" Classes="muted" />
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="1" Classes="reading">
-                            <StackPanel Spacing="5">
-                                <TextBlock Text="Right" Classes="muted" />
-                                <TextBlock Text="{Binding Live.RightBattery}" Classes="percent" />
-                                <TextBlock Text="{Binding Live.Right}" Classes="muted" />
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="2" Classes="reading">
-                            <StackPanel Spacing="5">
-                                <TextBlock Text="Case" Classes="muted" />
-                                <TextBlock Text="{Binding Live.CaseBattery}" Classes="percent" />
-                                <TextBlock Text="{Binding Live.Case}" Classes="muted" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                    <TextBlock Text="{Binding Live.Message}" Classes="muted" />
-                </StackPanel>
-            </Border>
-            <Expander Header="Bluetooth identity key" IsVisible="{Binding CanConfigureIdentity}"
-                      IsEnabled="{Binding CanSwitch}" HorizontalAlignment="Stretch">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Add your AirPods IRK once if Windows can’t match their BLE reports."
-                               Classes="muted" />
-                    <TextBox x:Name="KeyInput" PasswordChar="●" MaxLength="47" PlaceholderText="32-digit IRK"
-                             AutomationProperties.Name="Bluetooth identity key" />
-                    <WrapPanel ItemSpacing="8" LineSpacing="8">
-                        <Button Classes="action" Content="Save key" Click="SaveIdentityKey" />
-                        <Button Classes="action" Content="Remove key" Click="ClearIdentityKey" />
-                    </WrapPanel>
-                    <TextBlock x:Name="KeyFeedback" Classes="muted" />
-                </StackPanel>
-            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Window>

@@ -7,7 +7,6 @@ namespace AirPods.Desktop;
 public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyChanged
 {
     private ulong? address;
-    private string message = "";
     private BleSnapshot snapshot = BleSnapshot.Empty;
     private IBleMonitor? monitor;
     private Task transition = Task.CompletedTask;
@@ -17,11 +16,16 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
     private bool closed;
 
     public event PropertyChangedEventHandler? PropertyChanged;
-    public bool HasDevice => address is not null;
-    public string Message { get => message; private set { if (message == value) return; message = value; Changed(); } }
-    public string LeftBattery => Battery(snapshot.Left);
-    public string RightBattery => Battery(snapshot.Right);
-    public string CaseBattery => Battery(snapshot.Case);
+    public bool HasMatchedReadings => HasLeftReading || HasRightReading || HasCaseReading;
+    public bool HasLeftReading => HasLeftBattery || Left.Length > 0;
+    public bool HasRightReading => HasRightBattery || Right.Length > 0;
+    public bool HasCaseReading => HasCaseBattery || Case.Length > 0;
+    public bool HasLeftBattery => snapshot.Left.Battery.HasValue;
+    public bool HasRightBattery => snapshot.Right.Battery.HasValue;
+    public bool HasCaseBattery => snapshot.Case.Battery.HasValue;
+    public int LeftPercent => snapshot.Left.Battery.GetValueOrDefault();
+    public int RightPercent => snapshot.Right.Battery.GetValueOrDefault();
+    public int CasePercent => snapshot.Case.Battery.GetValueOrDefault();
     public string Left => Status(snapshot.Left, true);
     public string Right => Status(snapshot.Right, true);
     public string Case => Status(snapshot.Case, false);
@@ -30,16 +34,14 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
     {
         if (address == selected || (closed && selected is not null)) return;
         address = selected;
-        Changed(nameof(HasDevice));
         Restart();
     }
 
-    public void Restart()
+    private void Restart()
     {
         if (closed && address is not null) return;
         retryAt = 0;
         Show(BleSnapshot.Empty);
-        Message = address is null ? "" : "Looking for AirPods readings…";
         transition = ChangeMonitorAsync(transition, address, ++revision);
     }
 
@@ -83,11 +85,10 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
                 return;
             }
             monitor = opened;
-            Message = "Waiting for a matching AirPods report…";
         }
-        catch (Exception error)
+        catch (Exception)
         {
-            if (started == revision) ReportUnavailable(error);
+            if (started == revision) MarkUnavailable();
         }
     }
 
@@ -98,22 +99,18 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
             var reading = await current.ReadAsync();
             if (started != revision) return;
             Show(reading);
-            Message = reading == BleSnapshot.Empty ? "Waiting for a matching AirPods report…" : "";
         }
-        catch (Exception error)
+        catch (Exception)
         {
             if (started != revision) return;
-            ReportUnavailable(error);
+            MarkUnavailable();
             transition = ChangeMonitorAsync(transition, null, ++revision);
         }
     }
 
-    private void ReportUnavailable(Exception error)
+    private void MarkUnavailable()
     {
         Show(BleSnapshot.Empty);
-        Message = error is EntryPointNotFoundException or DllNotFoundException
-            ? "Rebuild AirPodsNative.dll with automatic BLE support."
-            : "AirPods status unavailable. Retrying automatically…";
         retryAt = Environment.TickCount64 + 5000;
     }
 
@@ -121,21 +118,34 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
     {
         if (snapshot == value) return;
         snapshot = value;
-        Changed(nameof(LeftBattery));
-        Changed(nameof(RightBattery));
-        Changed(nameof(CaseBattery));
+        Changed(nameof(HasMatchedReadings));
+        Changed(nameof(HasLeftReading));
+        Changed(nameof(HasRightReading));
+        Changed(nameof(HasCaseReading));
+        Changed(nameof(HasLeftBattery));
+        Changed(nameof(HasRightBattery));
+        Changed(nameof(HasCaseBattery));
+        Changed(nameof(LeftPercent));
+        Changed(nameof(RightPercent));
+        Changed(nameof(CasePercent));
         Changed(nameof(Left));
         Changed(nameof(Right));
         Changed(nameof(Case));
     }
 
-    private static string Battery(BlePart part) => part.Battery is int percent ? $"~{percent}%" : "Unknown";
-
     private static string Status(BlePart part, bool earbud)
     {
-        if (part.Charging == true) return "Charging";
-        if (!earbud) return part.Charging == false ? "Not charging" : "Charge status unknown";
-        return part.InEar switch { true => "In ear", false => "Out of ear", _ => "Ear status unknown" };
+        if (!earbud)
+            return part.Charging switch { true => "Charging", false => "Not charging", _ => "" };
+        return (part.InEar, part.Charging) switch
+        {
+            (true, true) => "In ear · Charging",
+            (false, true) => "Out of ear · Charging",
+            (true, _) => "In ear",
+            (false, _) => "Out of ear",
+            (null, true) => "Charging",
+            _ => ""
+        };
     }
 
     private void Changed([CallerMemberName] string name = "") =>

@@ -34,20 +34,19 @@ output. Use **Release from Windows**, then start playback on the iPhone.
 ## Live battery and ear status
 
 The app selects your AirPods automatically when there is one paired entry
-named AirPods. If there are several, choose the pair you want. The live status
-panel starts automatically and follows the Windows light or dark theme.
+named AirPods. If there are several, choose the pair you want. The app follows
+the Windows light or dark theme and shows the pair's Windows playback
+connection while it waits for a matching BLE report.
 
 Battery estimates use 10-percent steps. Case battery appears when relayed by a
 supported earbud advertisement. The DLL accepts reports associated with the
 selected Windows device container or sent from the pair's matching public
-address. If Windows cannot associate a private advertiser, add the AirPods'
-32-digit IRK under **Bluetooth identity key** once. Windows protects the key
-for your user account, and the app uses it to recognize address changes
-automatically. Unmatched reports leave the readings unknown.
+address. The DLL can also recognize address changes if it has an identity key
+saved for that pair from an earlier version.
 
-Unsupported packets and readings older than 15 seconds show as unknown.
-The app updates the display while the window is open and stops monitoring
-the old pair when you change devices.
+Battery and in-ear status appear automatically when the app receives matching
+readings. The app hides missing readings and readings older than 15 seconds.
+Changing devices clears the previous pair's readings.
 
 See [pairing notes](docs/blockers/pairing-notes.md) for the retrieval options
 and hardware blockers.

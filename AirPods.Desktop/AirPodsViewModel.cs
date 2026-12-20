@@ -19,10 +19,16 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     public LiveStatusViewModel Live { get; } = new(mock ? new MockBleService() : new NativeBleService());
     public BluetoothDevice[] Devices { get => devices; private set => Set(ref devices, value); }
     public string Playback { get => playback; private set => Set(ref playback, value); }
-    public string Feedback { get => feedback; private set => Set(ref feedback, value); }
+    public string Feedback
+    {
+        get => feedback;
+        private set { if (Set(ref feedback, value)) Changed(nameof(HasFeedback)); }
+    }
+    public bool HasFeedback => Feedback.Length > 0;
+    public bool HasSelection => Selected is not null;
+    public string DeviceTitle => Selected?.Name ?? "AirPods Switcher";
     public bool CanRefresh => !busy;
     public bool CanSwitch => !busy && Selected is not null;
-    public bool CanConfigureIdentity => !IsMock && Selected is not null;
 
     public BluetoothDevice? Selected
     {
@@ -38,7 +44,8 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
                 Live.SelectDevice(value?.Address);
             }
             Changed(nameof(CanSwitch));
-            Changed(nameof(CanConfigureIdentity));
+            Changed(nameof(HasSelection));
+            Changed(nameof(DeviceTitle));
             _ = CheckPlaybackAsync();
         }
     }
