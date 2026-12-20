@@ -1,4 +1,9 @@
 /spike.exe
 /spike.obj
+/airpods-ui.exe
+/airpods-ui.obj
+/build/
+**/bin/
+**/obj/
 /applePodsPro.exe
 /applePodsPro.obj

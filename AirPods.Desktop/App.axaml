@@ -1,0 +1,34 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:themes="using:Avalonia.Themes.Fluent2"
+             x:Class="AirPods.Desktop.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WindowSurface">#F1F2F6</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelSurface">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelBorder">#DBDEE7</SolidColorBrush>
+                    <SolidColorBrush x:Key="ReadingSurface">#F1F4F9</SolidColorBrush>
+                    <SolidColorBrush x:Key="MainText">#18202D</SolidColorBrush>
+                    <SolidColorBrush x:Key="MutedText">#4D576A</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionAccent">#135DB4</SolidColorBrush>
+                    <SolidColorBrush x:Key="BatteryFill">#25804D</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WindowSurface">#171920</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelSurface">#222630</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelBorder">#3D4351</SolidColorBrush>
+                    <SolidColorBrush x:Key="ReadingSurface">#2D3340</SolidColorBrush>
+                    <SolidColorBrush x:Key="MainText">#F4F6FA</SolidColorBrush>
+                    <SolidColorBrush x:Key="MutedText">#BAC5D7</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionAccent">#195FB3</SolidColorBrush>
+                    <SolidColorBrush x:Key="BatteryFill">#70D49B</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.Styles>
+        <themes:Fluent2Theme />
+    </Application.Styles>
+</Application>

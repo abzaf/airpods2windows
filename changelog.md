@@ -5,7 +5,7 @@ Migrated from the original spike notes on 2026-11-21. Historical entries retain
 behavior, validation, and pending checks as recorded at that stage; later entries
 supersede them. Entry order follows development sequence where exact dates were
 not recorded. Dates inside entries identify the recorded validation runs.
-See [README.md](README.md) for current commands and [spikePRD.md](spikePRD.md)
+See [README.md](README.md) for current commands and [spikePRD.md](docs/spike/spikePRD.md)
 for the original audio-switching acceptance checks.
 
 ## Current status
@@ -816,7 +816,7 @@ runs on Linux and cannot establish Windows driver or AirPods behavior.
 
 Success means laptop audio plays through the selected AirPods within five
 seconds of starting the program. A successful API return alone is insufficient.
-Follow [spikePRD.md](spikePRD.md). The revised learning constraint permits agent
+Follow [spikePRD.md](docs/spike/spikePRD.md). The revised learning constraint permits agent
 implementation and requires an explanation of the program; see
 [README.md](README.md).
 

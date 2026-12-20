@@ -1,6 +1,10 @@
 // Standalone Windows 11 C++/WinRT BLE advertisement inspector. See README.md.
 #define NOMINMAX
+#include "pods-report.h"
 #include <windows.h>
+#include <bluetoothapis.h>
+#include <setupapi.h>
+#include <cfgmgr32.h>
 #include <mmdeviceapi.h>
 #include <devicetopology.h>
 #include <functiondiscoverykeys_devpkey.h>
@@ -39,6 +43,9 @@
 #pragma comment(lib, "WindowsApp.lib")
 #pragma comment(lib, "Ole32.lib")
 #pragma comment(lib, "Uuid.lib")
+#pragma comment(lib, "Setupapi.lib")
+#pragma comment(lib, "Cfgmgr32.lib")
+#pragma comment(lib, "Bthprops.lib")
 
 using namespace winrt::Windows::Devices::Bluetooth;
 using namespace winrt::Windows::Devices::Bluetooth::Advertisement;
@@ -158,107 +165,10 @@ void printAdvertisement(std::wostream& out, const BluetoothLEAdvertisementReceiv
     }
 }
 
-// BEGIN PURE PODS LOGIC -- byte offsets exclude the two-byte company ID.
-// Layout facts: AirPodsDesktop Source/Core/AppleCP.{h,cpp}; see README sources.
-struct PodsReport {
-    uint16_t model = 0;
-    uint8_t color = 0, lidCounter = 0;
-    bool fromLeft = false, bothInCase = false, lidOpen = false;
-    std::array<std::optional<int>, 3> battery; // left, right, case; approximate percent
-    std::array<bool, 3> charging{};
-    std::array<bool, 2> inEar{};
-};
-
-const wchar_t* modelName(uint16_t model) {
-    switch (model) {
-    case 0x2002: return L"AirPods 1";
-    case 0x200f: return L"AirPods 2";
-    case 0x2013: return L"AirPods 3";
-    case 0x2019: return L"AirPods 4";
-    case 0x201b: return L"AirPods 4 ANC";
-    case 0x200e: return L"AirPods Pro";
-    case 0x2014: return L"AirPods Pro 2";
-    case 0x2024: return L"AirPods Pro 2 USB-C";
-    case 0x2027: return L"AirPods Pro 3";
-    case 0x200a: return L"AirPods Max";
-    case 0x201f: return L"AirPods Max USB-C";
-    case 0x2012: return L"Beats Fit Pro";
-    default: return L"Unknown model; field layout unverified";
-    }
-}
-
-std::optional<PodsReport> decodePods(const std::vector<uint8_t>& data) {
-    // Decode only the established 27-byte 07/19 format. Other 07 variants,
-    // including the previously observed 07/11, must not be read at these offsets.
-    if (data.size() != 27 || data[0] != 0x07 || data[1] != 0x19 || data[2] != 0x01) return std::nullopt;
-    PodsReport report;
-    report.model = static_cast<uint16_t>(data[3] | (static_cast<unsigned>(data[4]) << 8));
-    report.color = data[9];
-    report.fromLeft = (data[5] & 0x20) != 0;
-    report.bothInCase = (data[5] & 0x04) != 0;
-    report.lidOpen = (data[8] & 0x08) == 0;
-    report.lidCounter = data[8] & 0x07;
-    const size_t current = report.fromLeft ? 0 : 1, other = 1 - current;
-    const auto percent = [](unsigned nibble) -> std::optional<int> {
-        return nibble <= 10 ? std::optional<int>(static_cast<int>(nibble * 10)) : std::nullopt;
-    };
-    report.battery[current] = percent(data[6] & 0x0f);
-    report.battery[other] = percent(data[6] >> 4);
-    report.battery[2] = percent(data[7] & 0x0f);
-    report.charging[current] = (data[7] & 0x10) != 0;
-    report.charging[other] = (data[7] & 0x20) != 0;
-    report.charging[2] = (data[7] & 0x40) != 0;
-    // Ear bits can be set while charging; suppress those contradictory readings.
-    report.inEar[current] = !report.charging[current] && (data[5] & 0x02) != 0;
-    report.inEar[other] = !report.charging[other] && (data[5] & 0x08) != 0;
-    return report;
-}
-
-struct PairSide {
-    std::optional<int> battery;
-    Clock::time_point batterySeen{}, statusSeen{};
-    bool hasStatus = false, direct = false, charging = false, inEar = false;
-};
-
-struct PairState {
-    std::optional<uint8_t> color;
-    std::array<PairSide, 3> sides;
-    std::set<unsigned long long> contributors;
-    size_t conflicts = 0;
-    // Membership is explicit: never merge different advertisers by model/RSSI.
-    bool merge(unsigned long long address, const PodsReport& report,
-               const std::set<unsigned long long>& members, Clock::time_point now) {
-        if (!members.contains(address)) return false;
-        if (report.model != 0x2027 || (color && *color != report.color)) {
-            ++conflicts;
-            return false;
-        }
-        color = report.color;
-        contributors.insert(address);
-        for (size_t i = 0; i < sides.size(); ++i) {
-            auto& side = sides[i];
-            const bool direct = i == 2 || (i == 0) == report.fromLeft;
-            const bool freshDirect = side.hasStatus && side.direct &&
-                now - side.statusSeen <= std::chrono::seconds(15);
-            // Unknown values do not overwrite an earlier known battery. Its
-            // original timestamp remains, so old battery data still expires.
-            if (report.battery[i] && (direct || !freshDirect || !side.battery ||
-                now - side.batterySeen > std::chrono::seconds(15))) {
-                side.battery = report.battery[i];
-                side.batterySeen = now;
-            }
-            if (!direct && freshDirect) continue;
-            if (i == 2 && !report.battery[i]) continue;
-            side.statusSeen = now;
-            side.hasStatus = true;
-            side.direct = direct;
-            side.charging = report.charging[i];
-            side.inEar = i < 2 ? report.inEar[i] : false;
-        }
-        return true;
-    }
-};
-// END PURE PODS LOGIC
+using airpods::decodePods;
+using airpods::modelName;
+using airpods::PairState;
+using airpods::PodsReport;
 
 void printReport(std::wostream& out, const PodsReport& report) {
     out << std::boolalpha << modelName(report.model) << L" (0x" << std::hex
@@ -277,7 +187,23 @@ void printReport(std::wostream& out, const PodsReport& report) {
         << L", lid counter=" << static_cast<unsigned>(report.lidCounter) << L'\n';
 }
 
-void printPair(std::wostream& out, const PairState& pair, Clock::time_point now) {
+void printPair(std::wostream& out, const PairState& pair, Clock::time_point now,
+               const std::set<unsigned long long>& members) {
+    out << L"AirPods set: classic address=";
+    if (pair.classicAddress) out << std::hex << std::setw(12) << std::setfill(L'0') << *pair.classicAddress << std::dec;
+    else out << L"unknown";
+    out << L" (user-supplied BLE membership; current run only)\n";
+    for (const auto address : members) {
+        out << L"  BLE " << std::hex << std::setw(12) << std::setfill(L'0') << address << std::dec;
+        const auto role = pair.reportingSides.find(address);
+        if (role == pair.reportingSides.end()) {
+            out << L": side unknown; no accepted report\n";
+            continue;
+        }
+        out << L": " << (role->second == 1U ? L"left" : role->second == 2U ? L"right" : L"conflicting left/right reports")
+            << L", last seen " << std::chrono::duration_cast<std::chrono::milliseconds>(now - pair.memberSeen.at(address)).count()
+            << L" ms ago\n";
+    }
     out << L"Merged pair (user-supplied membership; not authenticated): "
         << pair.contributors.size() << L" observed member address(es), conflicts=" << pair.conflicts << L'\n';
     const wchar_t* names[] = { L"Left", L"Right", L"Case" };
@@ -485,6 +411,156 @@ struct PairedDeviceChoice {
     winrt::hstring id, name;
 };
 
+struct ClassicDiscoveryState {
+    std::mutex mutex;
+    std::condition_variable changed;
+    std::map<std::wstring, winrt::Windows::Devices::Enumeration::DeviceInformation> devices;
+    std::wstring lastList;
+    bool accepting = true, stopped = false, callbackFailed = false;
+};
+
+std::vector<PairedDeviceChoice> classicDiscoveryChoices(const ClassicDiscoveryState& state) {
+    std::map<unsigned long long, PairedDeviceChoice> unique;
+    std::set<unsigned long long> ambiguous;
+    for (const auto& [id, device] : state.devices) {
+        const auto flag = [&](const wchar_t* key) {
+            auto property = device.Properties().TryLookup(key);
+            auto value = property ? property.try_as<winrt::Windows::Foundation::IPropertyValue>() : nullptr;
+            return value && value.Type() == winrt::Windows::Foundation::PropertyType::Boolean && value.GetBoolean();
+        };
+        // An Added event may be cached or incomplete. Wait for presence and
+        // pairability, and remove the choice if subsequent updates change them.
+        if (device.Pairing().IsPaired() || !device.Pairing().CanPair() ||
+            !flag(L"System.Devices.Aep.IsPresent") || flag(L"System.Devices.Aep.IsConnected")) continue;
+        auto property = device.Properties().TryLookup(L"System.Devices.Aep.DeviceAddress");
+        auto value = property ? property.try_as<winrt::Windows::Foundation::IPropertyValue>() : nullptr;
+        if (!value || value.Type() != winrt::Windows::Foundation::PropertyType::String) continue;
+        unsigned long long address;
+        try { address = parseAddress(value.GetString().c_str()); }
+        catch (const std::invalid_argument&) { continue; }
+        catch (const std::out_of_range&) { continue; }
+        catch (const std::runtime_error&) { continue; }
+        auto [entry, inserted] = unique.emplace(address, PairedDeviceChoice{address, device.Id(), device.Name()});
+        if (!inserted && entry->second.id != device.Id()) ambiguous.insert(address);
+    }
+    std::vector<PairedDeviceChoice> choices;
+    for (const auto& [address, choice] : unique)
+        if (!ambiguous.contains(address)) choices.push_back(choice);
+    return choices;
+}
+
+// Called under the discovery mutex. Reprint a snapshot only when its visible
+// contents change; final numbering is frozen before asking for a selection.
+void printClassicDiscoveryList(ClassicDiscoveryState& state, bool finalList = false) {
+    const auto choices = classicDiscoveryChoices(state);
+    std::wostringstream list;
+    for (size_t i = 0; i < choices.size(); ++i) {
+        list << std::dec << i + 1 << L") "
+             << (choices[i].name.empty() ? L"(name unavailable)" : choices[i].name.c_str())
+             << L"\n   Classic address: " << std::hex << std::setfill(L'0') << std::setw(12) << choices[i].address
+             << std::dec << L"\n   Windows ID: " << choices[i].id.c_str() << L'\n';
+    }
+    if (choices.empty()) list << L"No new unpaired classic Bluetooth devices found yet.\n";
+    const auto text = list.str();
+    if (finalList || text != state.lastList) {
+        std::wcout << (finalList ? L"\nFinal discovery list:\n" : L"\nDiscovery list updated:\n")
+                   << text << std::flush;
+        state.lastList = text;
+    }
+}
+
+std::vector<PairedDeviceChoice> discoverClassicDevices() {
+    using namespace winrt::Windows::Devices::Enumeration;
+    Trace trace(Clock::now());
+    // The normal discovery window is 30 seconds. Allow separate startup/stop
+    // overhead; the watchdog never runs while the user chooses a device.
+    Deadline deadline(std::chrono::seconds(45), "Classic Bluetooth discovery startup/stop");
+    auto state = std::make_shared<ClassicDiscoveryState>();
+    auto watcher = DeviceInformation::CreateWatcher(
+        BluetoothDevice::GetDeviceSelectorFromPairingState(false),
+        {L"System.Devices.Aep.DeviceAddress", L"System.Devices.Aep.IsPaired",
+         L"System.Devices.Aep.CanPair", L"System.Devices.Aep.IsPresent", L"System.Devices.Aep.IsConnected"},
+        DeviceInformationKind::AssociationEndpoint);
+    auto added = watcher.Added(winrt::auto_revoke, [state](auto const&, const DeviceInformation& device) {
+        std::lock_guard lock(state->mutex);
+        if (!state->accepting) return;
+        try {
+            state->devices.insert_or_assign(std::wstring(device.Id()), device);
+            printClassicDiscoveryList(*state);
+        } catch (...) { state->callbackFailed = true; }
+        state->changed.notify_all();
+    });
+    auto updated = watcher.Updated(winrt::auto_revoke, [state](auto const&, const DeviceInformationUpdate& update) {
+        std::lock_guard lock(state->mutex);
+        if (!state->accepting) return;
+        try {
+            auto device = state->devices.find(std::wstring(update.Id()));
+            if (device != state->devices.end()) device->second.Update(update);
+            printClassicDiscoveryList(*state);
+        } catch (...) { state->callbackFailed = true; }
+        state->changed.notify_all();
+    });
+    auto removed = watcher.Removed(winrt::auto_revoke, [state](auto const&, const DeviceInformationUpdate& update) {
+        std::lock_guard lock(state->mutex);
+        if (!state->accepting) return;
+        try {
+            state->devices.erase(std::wstring(update.Id()));
+            printClassicDiscoveryList(*state);
+        } catch (...) { state->callbackFailed = true; }
+        state->changed.notify_all();
+    });
+    auto stopped = watcher.Stopped(winrt::auto_revoke, [state](auto const&, auto const&) {
+        std::lock_guard lock(state->mutex);
+        state->stopped = true;
+        state->changed.notify_all();
+    });
+    StopDeviceDiscovery stop{watcher};
+    std::wcout << L"Put the target into Bluetooth pairing mode. Discovering new unpaired classic devices for 30 seconds.\n"
+        L"The list updates as Windows discovers, changes, or removes devices. Choose from the final list after discovery.\n"
+        L"BLE advertisements alone do not identify a Classic pairing target.\n" << std::flush;
+    watcher.Start();
+    {
+        std::unique_lock lock(state->mutex);
+        state->changed.wait_for(lock, std::chrono::seconds(30), [&] {
+            return state->callbackFailed || state->stopped;
+        });
+        state->accepting = false;
+        if (state->callbackFailed) throw std::runtime_error("Classic discovery callback failed.");
+        if (state->stopped) throw std::runtime_error("Classic discovery stopped before the 30-second window ended.");
+    }
+    watcher.Stop();
+    std::unique_lock lock(state->mutex);
+    if (!state->changed.wait_for(lock, std::chrono::seconds(5), [&] { return state->stopped; }))
+        throw std::runtime_error("Classic discovery did not acknowledge stopping within 5 seconds.");
+    trace.mark(L"30-second Classic Bluetooth discovery complete");
+    printClassicDiscoveryList(*state, true);
+    auto choices = classicDiscoveryChoices(*state);
+    if (choices.empty()) std::wcout << L"Put the target into pairing mode and retry.\n";
+    return choices;
+}
+
+bool forgetClassicDevice(unsigned long long target) {
+    BLUETOOTH_ADDRESS address{};
+    address.ullLong = target;
+    std::wcout << L"Removing Windows pairing for classic address " << std::hex
+               << std::setfill(L'0') << std::setw(12) << target << std::dec << L'\n' << std::flush;
+    // This API returns a Win32 status directly, rather than setting GetLastError.
+    DWORD result;
+    {
+        // Bound only removal. Stop the watchdog before reporting its result.
+        Deadline deadline(std::chrono::seconds(30), "BluetoothRemoveDevice");
+        result = BluetoothRemoveDevice(&address);
+    }
+    std::wcout << L"BluetoothRemoveDevice returned " << result << L'\n' << std::flush;
+    if (result == ERROR_NOT_FOUND) {
+        std::wcout << L"Device not found as a remembered Windows device; nothing removed.\n";
+        return false;
+    }
+    check_hresult(HRESULT_FROM_WIN32(result));
+    std::wcout << L"Windows pairing removed. Pair with Windows again before requesting audio reconnect.\n";
+    return true;
+}
+
 std::vector<PairedDeviceChoice> enumeratePairedDevices() {
     using namespace winrt::Windows::Devices::Enumeration;
     Trace trace(Clock::now());
@@ -527,7 +603,7 @@ std::vector<PairedDeviceChoice> enumeratePairedDevices() {
 }
 
 std::optional<PairedDeviceChoice> choosePairedDevice(const std::vector<PairedDeviceChoice>& choices) {
-    if (choices.empty()) throw std::runtime_error("No paired device can be selected; advertisement watcher not started.");
+    if (choices.empty()) throw std::runtime_error("No device can be selected; advertisement watcher not started.");
     for (;;) {
         std::wcout << L"Select device number (1-" << choices.size() << L", 0 to cancel): " << std::flush;
         std::wstring input;
@@ -843,16 +919,304 @@ bool connectAudioFirst(unsigned long long target, Trace& trace) {
 }
 
 
+// AAP notifications arrive over Bluetooth Classic L2CAP, never from BLE data.
+// The driver's ABI is mirrored here to keep this CLI a single source file.
+constexpr GUID AapInterface{ 0x46935d44, 0x55bb, 0x4da5, {0xa8, 0xac, 0x31, 0x7b, 0x65, 0x22, 0x90, 0x11} };
+constexpr DWORD AapGetInfo = CTL_CODE(FILE_DEVICE_UNKNOWN, 0x800, METHOD_BUFFERED, FILE_READ_ACCESS);
+struct AapInfo {
+    ULONGLONG address;
+    ULONG version;
+    USHORT psm, inMtu, outMtu, reserved;
+    ULONG connected;
+};
+static_assert(sizeof(AapInfo) == 24);
+
+enum class ListeningMode : uint8_t { Unknown, Off, NoiseCancellation, Transparency, Adaptive };
+const wchar_t* listeningModeName(ListeningMode mode) {
+    switch (mode) {
+    case ListeningMode::Off: return L"Off";
+    case ListeningMode::NoiseCancellation: return L"Noise Cancellation";
+    case ListeningMode::Transparency: return L"Transparency";
+    case ListeningMode::Adaptive: return L"Adaptive";
+    default: return L"unknown";
+    }
+}
+
+// One ReadFile completion is one L2CAP SDU. Do not search arbitrary offsets or
+// interpret partial/concatenated/unrelated frames as a mode notification.
+std::optional<ListeningMode> decodeListeningMode(const uint8_t* bytes, size_t length) {
+    constexpr std::array<uint8_t, 7> prefix{ 0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x0d };
+    if (length != 11 || !std::equal(prefix.begin(), prefix.end(), bytes) ||
+        bytes[8] != 0 || bytes[9] != 0 || bytes[10] != 0) return std::nullopt;
+    if (bytes[7] < 1 || bytes[7] > 4) return std::nullopt;
+    return static_cast<ListeningMode>(bytes[7]);
+}
+
+struct AapHandle {
+    HANDLE value = INVALID_HANDLE_VALUE;
+    explicit AapHandle(HANDLE handle) : value(handle) {}
+    ~AapHandle() { if (value && value != INVALID_HANDLE_VALUE) CloseHandle(value); }
+    AapHandle(const AapHandle&) = delete;
+    AapHandle& operator=(const AapHandle&) = delete;
+};
+
+// Select the service by its BTHENUM classic-address ancestor before opening it.
+// Display names and nearby BLE addresses are not ownership evidence.
+std::wstring aapDevicePath(unsigned long long address) {
+    HDEVINFO devices = SetupDiGetClassDevsW(&AapInterface, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+    if (devices == INVALID_HANDLE_VALUE) winrt::throw_last_error();
+    struct DeviceList { HDEVINFO value; ~DeviceList() { SetupDiDestroyDeviceInfoList(value); } } cleanup{ devices };
+    std::wostringstream expected;
+    expected << L"BTHENUM\\DEV_" << std::uppercase << std::hex << std::setw(12) << std::setfill(L'0') << address;
+    for (DWORD index = 0;; ++index) {
+        SP_DEVICE_INTERFACE_DATA interfaceData{ sizeof(SP_DEVICE_INTERFACE_DATA) };
+        if (!SetupDiEnumDeviceInterfaces(devices, nullptr, &AapInterface, index, &interfaceData)) {
+            if (GetLastError() == ERROR_NO_MORE_ITEMS) break;
+            winrt::throw_last_error();
+        }
+        DWORD size = 0;
+        SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, nullptr, 0, &size, nullptr);
+        if (GetLastError() != ERROR_INSUFFICIENT_BUFFER) winrt::throw_last_error();
+        std::vector<uint8_t> storage(size);
+        auto detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(storage.data());
+        detail->cbSize = sizeof(*detail);
+        SP_DEVINFO_DATA deviceData{ sizeof(SP_DEVINFO_DATA) };
+        if (!SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, detail, size, nullptr, &deviceData))
+            winrt::throw_last_error();
+        DEVINST node = deviceData.DevInst;
+        for (unsigned depth = 0; depth < 16; ++depth) {
+            wchar_t id[MAX_DEVICE_ID_LEN]{};
+            if (CM_Get_Device_IDW(node, id, MAX_DEVICE_ID_LEN, 0) != CR_SUCCESS) break;
+            std::wstring instance(id);
+            std::transform(instance.begin(), instance.end(), instance.begin(), [](wchar_t c) { return static_cast<wchar_t>(towupper(c)); });
+            const auto prefix = expected.str();
+            if (instance.starts_with(prefix + L"\\")) return detail->DevicePath;
+            DEVINST parent = 0;
+            if (CM_Get_Parent(&parent, node, 0) != CR_SUCCESS) break;
+            node = parent;
+        }
+    }
+    throw std::runtime_error("No AAP driver interface for the selected classic address. Install the signed aap-driver on its AAP BTHENUM service.");
+}
+
+class AapMonitor {
+    struct Session {
+        unsigned number = 0, frames = 0, notifications = 0;
+        bool noiseCancellation = false, transparency = false;
+        ListeningMode last = ListeningMode::Unknown;
+    };
+    unsigned long long address_;
+    unsigned reconnectAfter_;
+    std::mutex& outputMutex_;
+    AapHandle stopEvent_{ CreateEventW(nullptr, TRUE, FALSE, nullptr) };
+    std::thread worker_;
+    std::vector<Session> sessions_;
+    ListeningMode mode_ = ListeningMode::Unknown;
+    unsigned attempts_ = 0, failures_ = 0;
+    bool requestedReconnect_ = false;
+    std::wstring lastError_;
+
+    void log(const std::wstring& message) {
+        std::lock_guard lock(outputMutex_);
+        std::wcout << L"AAP: " << message << L'\n' << std::flush;
+    }
+    bool stopping() const { return WaitForSingleObject(stopEvent_.value, 0) == WAIT_OBJECT_0; }
+
+    // OVERLAPPED and its buffer stay alive until completion, including cancel.
+    // A cancellation request alone does not release their storage.
+    DWORD finish(HANDLE device, OVERLAPPED& operation, bool pending, DWORD timeout) {
+        if (pending) {
+            HANDLE events[]{ stopEvent_.value, operation.hEvent };
+            const DWORD wait = WaitForMultipleObjects(2, events, FALSE, timeout);
+            if (wait != WAIT_OBJECT_0 + 1) {
+                CancelIoEx(device, &operation);
+                DWORD ignored = 0;
+                GetOverlappedResult(device, &operation, &ignored, TRUE);
+                if (wait == WAIT_OBJECT_0) throw std::runtime_error("monitor stopped");
+                if (wait == WAIT_TIMEOUT) throw std::runtime_error("driver I/O timed out");
+                winrt::throw_last_error();
+            }
+        }
+        DWORD actual = 0;
+        if (!GetOverlappedResult(device, &operation, &actual, FALSE)) winrt::throw_last_error();
+        return actual;
+    }
+    void write(HANDLE device, const uint8_t* bytes, DWORD length) {
+        AapHandle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+        if (!event.value) winrt::throw_last_error();
+        OVERLAPPED operation{}; operation.hEvent = event.value;
+        const bool immediate = WriteFile(device, bytes, length, nullptr, &operation) != FALSE;
+        if (!immediate && GetLastError() != ERROR_IO_PENDING) winrt::throw_last_error();
+        if (finish(device, operation, !immediate, 10000) != length)
+            throw std::runtime_error("short AAP write");
+    }
+    void connectedSession(HANDLE device) {
+        AapInfo info{};
+        AapHandle infoEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+        if (!infoEvent.value) winrt::throw_last_error();
+        OVERLAPPED query{}; query.hEvent = infoEvent.value;
+        const bool immediate = DeviceIoControl(device, AapGetInfo, nullptr, 0, &info, sizeof(info), nullptr, &query) != FALSE;
+        if (!immediate && GetLastError() != ERROR_IO_PENDING) winrt::throw_last_error();
+        if (finish(device, query, !immediate, 10000) != sizeof(info) || info.version != 1 ||
+            info.address != address_ || info.psm != 0x1001 || !info.connected || info.inMtu < 48 || info.outMtu < 16)
+            throw std::runtime_error("AAP driver identity/PSM/MTU validation failed");
+        sessions_.push_back(Session{ static_cast<unsigned>(sessions_.size() + 1) });
+        auto& session = sessions_.back();
+        std::wostringstream details;
+        details << L"session " << session.number << L", classic address " << std::hex << std::setw(12)
+                << std::setfill(L'0') << info.address << std::dec << L", SDP-confirmed PSM=0x1001, inbound MTU="
+                << info.inMtu << L", outbound MTU=" << info.outMtu << L"; listening mode unknown";
+        log(details.str());
+        std::vector<uint8_t> buffer(info.inMtu);
+        AapHandle readEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+        if (!readEvent.value) winrt::throw_last_error();
+        OVERLAPPED read{}; read.hEvent = readEvent.value;
+        bool readOutstanding = false;
+        // Always cancel and drain before buffer/read/event go out of scope.
+        struct Drain {
+            HANDLE device; OVERLAPPED& operation; bool& outstanding;
+            ~Drain() { if (outstanding) { CancelIoEx(device, &operation); DWORD ignored = 0;
+                GetOverlappedResult(device, &operation, &ignored, TRUE); } }
+        } drain{ device, read, readOutstanding };
+        auto postRead = [&] {
+            ResetEvent(read.hEvent);
+            const bool done = ReadFile(device, buffer.data(), static_cast<DWORD>(buffer.size()), nullptr, &read) != FALSE;
+            if (!done && GetLastError() != ERROR_IO_PENDING) winrt::throw_last_error();
+            readOutstanding = true;
+            return !done;
+        };
+        bool pending = postRead();
+        constexpr std::array<uint8_t, 16> handshake{ 0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        constexpr std::array<uint8_t, 10> subscribe{ 4, 0, 4, 0, 0x0f, 0, 0xff, 0xff, 0xfe, 0xff };
+        write(device, handshake.data(), static_cast<DWORD>(handshake.size()));
+        write(device, subscribe.data(), static_cast<DWORD>(subscribe.size()));
+        log(L"handshake and subscription sent as separate writes; read pending");
+        const auto started = Clock::now();
+        while (!stopping()) {
+            if (reconnectAfter_ && !requestedReconnect_ &&
+                Clock::now() - started >= std::chrono::seconds(reconnectAfter_)) {
+                requestedReconnect_ = true;
+                log(L"requested reconnect: canceling I/O and closing channel; mode cleared");
+                return;
+            }
+            if (pending) {
+                HANDLE events[]{ stopEvent_.value, read.hEvent };
+                const DWORD wait = WaitForMultipleObjects(2, events, FALSE, 200);
+                if (wait == WAIT_OBJECT_0) return;
+                if (wait == WAIT_TIMEOUT) continue;
+                if (wait != WAIT_OBJECT_0 + 1) winrt::throw_last_error();
+            }
+            DWORD actual = 0;
+            const BOOL success = GetOverlappedResult(device, &read, &actual, FALSE);
+            readOutstanding = false; // Completion observed, including failure.
+            if (!success) winrt::throw_last_error();
+            if (actual == 0 || actual > buffer.size()) throw std::runtime_error("invalid AAP read byte count");
+            ++session.frames;
+            if (auto decoded = decodeListeningMode(buffer.data(), actual)) {
+                mode_ = session.last = *decoded;
+                ++session.notifications;
+                session.noiseCancellation |= mode_ == ListeningMode::NoiseCancellation;
+                session.transparency |= mode_ == ListeningMode::Transparency;
+                std::wostringstream message;
+                message << L"listening mode=" << listeningModeName(mode_) << L"; frame:" << std::hex << std::setfill(L'0');
+                for (DWORD i = 0; i < actual; ++i) message << L' ' << std::setw(2) << static_cast<unsigned>(buffer[i]);
+                log(message.str());
+            }
+            pending = postRead();
+        }
+    }
+    void run() {
+        while (!stopping()) {
+            ++attempts_;
+            mode_ = ListeningMode::Unknown;
+            try {
+                const auto path = aapDevicePath(address_);
+                // Opening is the bthecho connect operation: SDP lookup then OPEN_CHANNEL.
+                AapHandle device(CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                    OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+                if (device.value == INVALID_HANDLE_VALUE) winrt::throw_last_error();
+                connectedSession(device.value);
+                // Drain runs before CloseHandle, which sends CLOSE_CHANNEL in the driver.
+            } catch (const winrt::hresult_error& error) {
+                if (!stopping()) { ++failures_; lastError_ = error.message().c_str(); log(lastError_); }
+            } catch (const std::exception& error) {
+                if (!stopping()) { ++failures_; lastError_ = winrt::to_hstring(error.what()).c_str(); log(lastError_); }
+            }
+            mode_ = ListeningMode::Unknown;
+            if (!stopping()) { log(L"disconnected; listening mode unknown; retry in 2 seconds");
+                WaitForSingleObject(stopEvent_.value, 2000); }
+        }
+    }
+public:
+    AapMonitor(unsigned long long address, unsigned reconnectAfter, std::mutex& outputMutex)
+        : address_(address), reconnectAfter_(reconnectAfter), outputMutex_(outputMutex) {
+        if (!stopEvent_.value) winrt::throw_last_error();
+        worker_ = std::thread([this] { run(); });
+    }
+    ~AapMonitor() { stop(); }
+    void stop() {
+        SetEvent(stopEvent_.value);
+        if (worker_.joinable()) {
+            // Also cancel a synchronous CreateFile if a connection is still opening.
+            CancelSynchronousIo(worker_.native_handle());
+            worker_.join();
+        }
+    }
+    // Only called after stop()/join(), so the report cannot race the worker.
+    bool printSummary() const {
+        std::wcout << L"AAP summary for classic address " << std::hex << std::setw(12) << std::setfill(L'0')
+                   << address_ << std::dec << L": attempts=" << attempts_ << L", sessions=" << sessions_.size()
+                   << L", failures=" << failures_ << L"\n  Current listening mode=" << listeningModeName(mode_)
+                   << L" (channel closed; historical observations below)\n";
+        unsigned verifiedSessions = 0, notifications = 0;
+        for (const auto& session : sessions_) {
+            const bool both = session.noiseCancellation && session.transparency;
+            verifiedSessions += both ? 1 : 0;
+            notifications += session.notifications;
+            std::wcout << L"  Session " << session.number << L": frames=" << session.frames
+                       << L", valid mode notifications=" << session.notifications
+                       << L", last observed=" << listeningModeName(session.last)
+                       << L", NC frame=" << (session.noiseCancellation ? L"received" : L"not observed")
+                       << L", Transparency frame=" << (session.transparency ? L"received" : L"not observed") << L'\n';
+        }
+        std::wcout << L"  NC + Transparency observed in at least two sessions: "
+                   << (verifiedSessions >= 2 ? L"yes" : L"not verified") << L"; confirm stem operation on hardware separately.\n";
+        if (!lastError_.empty()) std::wcout << L"  Last AAP error: " << lastError_ << L'\n';
+        if (!notifications) std::wcout << L"  No valid listening-mode notification received; mode unavailable.\n";
+        return notifications != 0;
+    }
+};
+
 int wmain(int argc, wchar_t** argv) {
     if (_setmode(_fileno(stdout), _O_U16TEXT) == -1) return 1;
     try {
         std::vector<std::wstring> arguments;
         std::optional<unsigned long long> audioTarget;
         std::optional<unsigned long long> deviceTarget;
-        bool listDevices = false;
+        std::optional<unsigned long long> forgetTarget;
+        bool listDevices = false, aapEnabled = false, discover = false;
+        unsigned aapReconnectAfter = 0;
         for (int i = 1; i < argc; ++i) {
             const std::wstring argument = argv[i];
-            if (argument == L"--connect") {
+            if (argument == L"--discover") {
+                if (discover) throw std::runtime_error("--discover may be supplied only once.");
+                discover = true;
+            } else if (argument == L"--forget") {
+                if (forgetTarget) throw std::runtime_error("--forget may be supplied only once.");
+                if (++i >= argc) throw std::runtime_error("--forget requires the classic Bluetooth address.");
+                forgetTarget = parseAddress(argv[i]);
+            } else if (argument == L"--aap") {
+                if (aapEnabled) throw std::runtime_error("--aap may be supplied only once.");
+                aapEnabled = true;
+            } else if (argument == L"--aap-reconnect-after") {
+                if (aapReconnectAfter || ++i >= argc) throw std::runtime_error("--aap-reconnect-after requires seconds and may appear only once.");
+                const std::wstring value = argv[i];
+                if (value.empty() || value.find_first_not_of(L"0123456789") != std::wstring::npos)
+                    throw std::runtime_error("AAP reconnect delay must be 1-3600 seconds.");
+                const auto delay = std::stoul(value);
+                if (delay < 1 || delay > 3600) throw std::runtime_error("AAP reconnect delay must be 1-3600 seconds.");
+                aapReconnectAfter = static_cast<unsigned>(delay);
+            } else if (argument == L"--connect") {
                 if (audioTarget) throw std::runtime_error("--connect may be supplied only once.");
                 if (++i >= argc) throw std::runtime_error("--connect requires the classic Bluetooth address.");
                 audioTarget = parseAddress(argv[i]);
@@ -868,12 +1232,19 @@ int wmain(int argc, wchar_t** argv) {
                 arguments.push_back(argument);
             }
         }
-        if (arguments.size() > 3) throw std::runtime_error("Usage: applePodsPro.exe [seconds:1-3600] [pods|all|apple|ADDRESS] [PAIR_ADDRESS,...] [--device ADDRESS | --connect ADDRESS], or applePodsPro.exe --list-devices");
+        if (arguments.size() > 3) throw std::runtime_error("Usage: applePodsPro.exe [seconds:1-3600] [pods|all|apple|ADDRESS] [PAIR_ADDRESS,...] [--device ADDRESS | --connect ADDRESS] [--aap [--aap-reconnect-after SECONDS]], or applePodsPro.exe [seconds:1-3600] [pods|all|apple] --discover [--aap [--aap-reconnect-after SECONDS]], or applePodsPro.exe --list-devices, or applePodsPro.exe --forget ADDRESS");
+        if (aapReconnectAfter && !aapEnabled) throw std::runtime_error("--aap-reconnect-after requires --aap.");
         if (deviceTarget && audioTarget && *deviceTarget != *audioTarget)
             throw std::runtime_error("--device and --connect must select the same classic Bluetooth device.");
         if (!deviceTarget) deviceTarget = audioTarget;
-        if (listDevices && (deviceTarget || !arguments.empty()))
-            throw std::runtime_error("--list-devices cannot be combined with scan arguments, --device or --connect.");
+        if (forgetTarget && (listDevices || discover || deviceTarget || !arguments.empty() || aapEnabled))
+            throw std::runtime_error("--forget is standalone and cannot be combined with other options or scan arguments.");
+        if (discover && deviceTarget)
+            throw std::runtime_error("--discover cannot be combined with --device or --connect; select the discovered target interactively.");
+        if (discover && arguments.size() > 2)
+            throw std::runtime_error("--discover finds unknown addresses; do not supply a BLE member-address list. Use: applePodsPro.exe [seconds] [pods|all|apple] --discover");
+        if (listDevices && (deviceTarget || !arguments.empty() || aapEnabled || discover))
+            throw std::runtime_error("--list-devices cannot be combined with scan arguments or other options.");
         unsigned seconds = 30;
         if (!arguments.empty()) {
             const std::wstring input = arguments[0];
@@ -886,8 +1257,11 @@ int wmain(int argc, wchar_t** argv) {
         const std::wstring filter = arguments.size() >= 2 ? arguments[1] : L"pods";
         const bool podsMode = filter == L"pods";
         const bool byAddress = !podsMode && filter != L"all" && filter != L"apple";
+        if (discover && byAddress)
+            throw std::runtime_error("--discover does not accept an address filter. Use pods, all, or apple to discover BLE addresses.");
         const auto target = byAddress ? parseAddress(filter) : 0ULL;
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        if (forgetTarget) return forgetClassicDevice(*forgetTarget) ? 0 : 1;
         if (listDevices) {
             enumeratePairedDevices();
             return 0;
@@ -906,11 +1280,11 @@ int wmain(int argc, wchar_t** argv) {
         }
         winrt::hstring selectedId;
         if (!deviceTarget) {
-            auto selected = choosePairedDevice(enumeratePairedDevices());
+            auto selected = choosePairedDevice(discover ? discoverClassicDevices() : enumeratePairedDevices());
             if (!selected) return 0;
             deviceTarget = selected->address;
             selectedId = selected->id;
-            std::wcout << L"Selected paired device: " << selected->name.c_str() << L"; classic address "
+            std::wcout << L"Selected device: " << selected->name.c_str() << L"; classic address "
                        << std::hex << std::setfill(L'0') << std::setw(12) << *deviceTarget << std::dec << L'\n' << std::flush;
         }
         // Pairing is a startup prerequisite for this application's selected target.
@@ -921,6 +1295,7 @@ int wmain(int argc, wchar_t** argv) {
             if (!ensurePaired(*deviceTarget, trace, selectedId)) return 1;
         }
         // All arguments have been validated before any pairing/audio request.
+        state->pair.classicAddress = *deviceTarget;
         // Scope the watchdog to the audio phase; ordinary scans keep their own timer.
         std::optional<bool> audioConnected;
         if (audioTarget) {
@@ -937,6 +1312,7 @@ int wmain(int argc, wchar_t** argv) {
                 ? L"Audio endpoint observed active. Verify audible routing separately.\n"
                 : L"Audio reconnect failed. Continuing advertisement scan for diagnostics.\n") << std::flush;
         }
+        std::unique_ptr<AapMonitor> aap;
         BluetoothLEAdvertisementWatcher watcher;
         // Active scanning also requests scan responses from scannable devices;
         // it does not establish a GATT connection or pair devices.
@@ -993,9 +1369,9 @@ int wmain(int argc, wchar_t** argv) {
                                        << L", RSSI=" << observation.rssi << L" dBm\n";
                             printReport(std::wcout, *report);
                             if (state->pair.merge(event.BluetoothAddress(), *report, state->members, now))
-                                printPair(std::wcout, state->pair, now);
+                                printPair(std::wcout, state->pair, now, state->members);
                             else if (state->members.contains(event.BluetoothAddress()))
-                                std::wcout << L"Pair merge rejected: model is not Pro 3 or color conflicts with selected members.\n";
+                                std::wcout << L"Pair merge rejected: unsupported model, color conflict, or inconsistent reporting side.\n";
                             else std::wcout << L"Unassociated address; no ownership inferred from model or RSSI.\n";
                         }
                         std::wcout << std::flush;
@@ -1040,10 +1416,14 @@ int wmain(int argc, wchar_t** argv) {
         if (podsMode) {
             std::wcout << L"Filter: manufacturer AD prefix 4c 00 07; decoder: 27-byte 07 19 format."
                           L"\nBattery estimates use 10-percent steps. Pair fields expire after 15 seconds.\n";
-            if (state->members.empty())
+            if (discover)
+                std::wcout << L"Discovery: observing BLE candidate addresses and reporting sides without an address list."
+                              L"\nNearby reports are not automatically associated with the selected Classic device.\n";
+            else if (state->members.empty())
                 std::wcout << L"No verified pair members supplied. Reports remain grouped by address."
                               L"\nAfter verifying addresses, use: applePodsPro.exe 30 pods ADDRESS1,ADDRESS2\n";
         }
+        if (aapEnabled) aap = std::make_unique<AapMonitor>(*deviceTarget, aapReconnectAfter, state->mutex);
         state->started = Clock::now();
         watcher.Start();
         {
@@ -1051,6 +1431,7 @@ int wmain(int argc, wchar_t** argv) {
             state->changed.wait_for(lock, std::chrono::seconds(seconds), [&] { return state->stopped; });
         }
         if (watcher.Status() == BluetoothLEAdvertisementWatcherStatus::Started) watcher.Stop();
+        if (aap) aap->stop();
         std::unique_lock lock(state->mutex);
         const bool cleanStop = state->changed.wait_for(lock, std::chrono::seconds(5), [&] { return state->stopped; });
         std::wcout << L"\nScan complete. Received=" << state->received << L", printed=" << state->printed
@@ -1080,11 +1461,13 @@ int wmain(int argc, wchar_t** argv) {
                     std::wcout << std::hex << std::setw(2) << std::setfill(L'0') << static_cast<unsigned>(byte) << L' ';
                 std::wcout << std::dec << L'\n';
             }
-            if (!state->members.empty()) printPair(std::wcout, state->pair, now);
+            if (!state->members.empty()) printPair(std::wcout, state->pair, now, state->members);
         }
+        const bool aapSuccess = aap ? aap->printSummary() : true;
+        if (!aap) std::wcout << L"Listening mode: unknown (AAP not requested; use --aap with the companion driver).\n";
         if (audioConnected) std::wcout << L"Audio reconnect result: "
             << (*audioConnected ? L"playback active before scan" : L"failed; scan results are independent") << L'\n';
-        return cleanStop && state->stopError == BluetoothError::Success && state->errors == 0 &&
+        return aapSuccess && cleanStop && state->stopError == BluetoothError::Success && state->errors == 0 &&
             (!audioConnected || *audioConnected) ? 0 : 1;
     } catch (const winrt::hresult_error& error) {
         std::wcerr << L"FAIL HRESULT 0x" << std::hex << static_cast<unsigned long>(error.code().value)
