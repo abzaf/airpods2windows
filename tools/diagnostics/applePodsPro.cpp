@@ -1,6 +1,6 @@
 // Standalone Windows 11 C++/WinRT BLE advertisement inspector. See README.md.
 #define NOMINMAX
-#include "AirPods.Native/pods-report.h"
+#include "pods-report.h"
 #include <windows.h>
 #include <bluetoothapis.h>
 #include <setupapi.h>

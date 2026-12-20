@@ -71,12 +71,12 @@ Run the decoder checks after the native build with:
   and provides simulated devices and BLE readings for UI testing.
 - **AirPods.Desktop** is the Avalonia 12 window. It checks selected-device state
   every two seconds when the window is open and no switch is running.
-- **applePodsPro.cpp** is the standalone BLE discovery and diagnostics program
-  imported from commit `efd9cff`. It shares its advertisement decoder and pair
-  aggregation with the DLL. The native build also produces
+- [tools/diagnostics](tools/diagnostics) contains the standalone BLE diagnostics
+  source. It shares its decoder with the DLL and builds to
   `build/native/Release/applePodsPro.exe`.
-
-The original CLI and Win32 window are available at Git commit `ce94d96`.
-See [the spike notes](spike-notes.md) for earlier results. The five-second
-switching target, audible playback, and iPhone reclamation require hardware
-checks.
+- [tools/legacy](tools/legacy) contains the earlier Win32 prototype. Its
+  original CLI is available at Git commit `ce94d96`.
+- [tests/native](tests/native) contains the CTest programs.
+- [docs/spike](docs/spike) contains the original requirements and test results.
+  The five-second switching target, audible playback, and iPhone reclamation
+  require hardware checks.
