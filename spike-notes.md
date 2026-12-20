@@ -75,6 +75,13 @@ not prove audible playback. Be able to explain every line of your program.
 
 ## Fallback and release
 
+On the Windows 11 laptop with AirPods Pro 3, the audio-only release and a
+Bluetooth-link-only release both allowed a quick reconnect. Releasing the
+active audio endpoints before disconnecting the link returned in 321 ms. The
+AirPods stayed paired and Windows logged no endpoint reactivation for 60
+seconds. Repeating Release while disconnected succeeded. iPhone reclamation
+was outside this test.
+
 [BluetoothSetServiceState](https://learn.microsoft.com/en-us/windows/win32/api/bluetoothapis/nf-bluetoothapis-bluetoothsetservicestate)
 enables or disables a device service. Microsoft documents that enabling installs
 the corresponding driver and disabling removes it. Treat this as a separate,

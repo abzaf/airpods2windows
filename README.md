@@ -29,7 +29,9 @@ has been built. To try the interface with simulated hardware, run:
 Choose the AirPods by name and Bluetooth address. The window checks playback
 state while a device is selected. **Refresh** also reloads the paired-device
 list. Use **Connect to Windows** to pull audio, then play something to verify the
-output. Use **Release from Windows**, then start playback on the iPhone.
+output. **Release from Windows** releases the selected device's audio endpoints
+and disconnects its Bluetooth link while keeping the pairing. Then start
+playback on the iPhone.
 
 ## Live battery and ear status
 
@@ -60,10 +62,11 @@ Run the decoder checks after the native build with:
 ## Components
 
 - **AirPods.Native** builds the x64 DLL. It maps a paired Bluetooth address to
-  its Windows audio endpoints, checks playback state, and skips switch requests
-  when state already matches. Reconnect requests capture before playback and
-  waits only for playback activation. A timeout limits asynchronous lookups
-  and endpoint polling. A synchronous driver call can take longer.
+  its Windows audio endpoints and checks playback state. Reconnect requests
+  capture before playback and waits only for playback activation. Release
+  asks active audio endpoints to disconnect, then verifies that the selected
+  device's Bluetooth link is down. Timeouts limit asynchronous lookups and
+  polling. A synchronous driver call can take longer.
 - **AirPods.Interop** wraps the native C exports, owns the BLE watcher handle,
   and provides simulated devices and BLE readings for UI testing.
 - **AirPods.Desktop** is the Avalonia 12 window. It checks selected-device state

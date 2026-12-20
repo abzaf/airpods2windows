@@ -2,6 +2,8 @@
 #include "audio.h"
 #include <windows.h>
 #include <bluetoothapis.h>
+#include <winioctl.h>
+#include <bthioctl.h>
 #include <mmdeviceapi.h>
 #include <devicetopology.h>
 #include <functiondiscoverykeys_devpkey.h>
@@ -15,6 +17,7 @@
 #include "device-identity.h"
 #include <algorithm>
 #include <chrono>
+#include <memory>
 #include <thread>
 #include <vector>
 
@@ -122,7 +125,7 @@ bool active(const Endpoints& devices) {
     });
 }
 
-void request(IMMDeviceEnumerator* enumerator, IMMDevice* endpoint, bool connect) {
+void requestEndpoint(IMMDeviceEnumerator* enumerator, IMMDevice* endpoint, ULONG operation) {
     ComPtr<IDeviceTopology> topology;
     check_hresult(endpoint->Activate(__uuidof(IDeviceTopology), CLSCTX_ALL, nullptr,
                                     reinterpret_cast<void**>(topology.GetAddressOf())));
@@ -142,21 +145,19 @@ void request(IMMDeviceEnumerator* enumerator, IMMDevice* endpoint, bool connect)
     ComPtr<IKsControl> control;
     check_hresult(adapter->Activate(__uuidof(IKsControl), CLSCTX_ALL, nullptr,
                                    reinterpret_cast<void**>(control.GetAddressOf())));
-    KSPROPERTY property{ KSPROPSETID_BtAudio,
-        static_cast<ULONG>(connect ? KSPROPERTY_ONESHOT_RECONNECT : KSPROPERTY_ONESHOT_DISCONNECT),
-        KSPROPERTY_TYPE_GET };
+    KSPROPERTY property{ KSPROPSETID_BtAudio, operation, KSPROPERTY_TYPE_GET };
     ULONG returned = 0;
     check_hresult(control->KsProperty(&property, sizeof(property), nullptr, 0, &returned));
 }
 
-void requestEndpoints(IMMDeviceEnumerator* enumerator, const Endpoints& devices, bool connect,
-                      Clock::time_point deadline) {
+void reconnectEndpoints(IMMDeviceEnumerator* enumerator, const Endpoints& devices,
+                        Clock::time_point deadline) {
     bool accepted = false;
     HRESULT lastError = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
     for (const auto& endpoint : devices) {
         if (Clock::now() >= deadline) check_hresult(timeoutResult);
         try {
-            request(enumerator, endpoint.Get(), connect);
+            requestEndpoint(enumerator, endpoint.Get(), KSPROPERTY_ONESHOT_RECONNECT);
             accepted = true;
         } catch (const winrt::hresult_error& error) {
             lastError = error.code();
@@ -165,27 +166,84 @@ void requestEndpoints(IMMDeviceEnumerator* enumerator, const Endpoints& devices,
     if (!accepted) check_hresult(lastError);
 }
 
-int32_t switchPlayback(uint64_t address, bool connect) {
+int32_t connectPlayback(uint64_t address) {
     return call([&] {
         const auto deadline = Clock::now() + 30s;
         const auto target = container(address, deadline);
         const auto audio = enumerator();
         const auto render = endpoints(audio.Get(), target);
-        if (active(render) == connect) return;
+        if (active(render)) return;
         if (render.empty()) check_hresult(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
-        if (connect) {
-            // Capture is best effort. Begin playback without waiting for capture activation.
-            try {
-                requestEndpoints(audio.Get(), endpoints(audio.Get(), target, eCapture), true, deadline);
-            } catch (const winrt::hresult_error&) {
-            }
+        // Capture is best effort. Begin playback without waiting for capture activation.
+        try {
+            reconnectEndpoints(audio.Get(), endpoints(audio.Get(), target, eCapture), deadline);
+        } catch (const winrt::hresult_error&) {
         }
-        requestEndpoints(audio.Get(), render, connect, deadline);
-        while (active(endpoints(audio.Get(), target)) != connect) {
+        reconnectEndpoints(audio.Get(), render, deadline);
+        while (!active(endpoints(audio.Get(), target))) {
             if (Clock::now() >= deadline) check_hresult(timeoutResult);
             std::this_thread::sleep_for(100ms);
         }
     });
+}
+
+void disconnectDevice(uint64_t address) {
+    if (address == 0 || (address >> 48) != 0) check_hresult(E_INVALIDARG);
+
+    BLUETOOTH_FIND_RADIO_PARAMS params{sizeof(params)};
+    HANDLE handle = nullptr;
+    std::unique_ptr<void, decltype(&BluetoothFindRadioClose)> radios(
+        BluetoothFindFirstRadio(&params, &handle), BluetoothFindRadioClose);
+    if (!radios) check_hresult(HRESULT_FROM_WIN32(GetLastError()));
+
+    const auto deadline = Clock::now() + 5s;
+    bool pairedDevice = false;
+    do {
+        winrt::handle radio(handle);
+        BLUETOOTH_DEVICE_INFO info{};
+        info.dwSize = sizeof(info);
+        info.Address.ullLong = address;
+        const auto status = BluetoothGetDeviceInfo(radio.get(), &info);
+        if (status == ERROR_NOT_FOUND) continue;
+        check_hresult(HRESULT_FROM_WIN32(status));
+        if (!info.fAuthenticated && !info.fRemembered) continue;
+        pairedDevice = true;
+        if (!info.fConnected) continue;
+
+        // Disconnect the radio link, including playback and microphone profiles.
+        BTH_ADDR remote = address;
+        DWORD returned = 0;
+        if (!DeviceIoControl(radio.get(), IOCTL_BTH_DISCONNECT_DEVICE, &remote, sizeof(remote),
+                             nullptr, 0, &returned, nullptr)) {
+            const auto error = GetLastError();
+            if (error != ERROR_DEVICE_NOT_CONNECTED) check_hresult(HRESULT_FROM_WIN32(error));
+        }
+        while (true) {
+            check_hresult(HRESULT_FROM_WIN32(BluetoothGetDeviceInfo(radio.get(), &info)));
+            if (!info.fConnected) break;
+            if (Clock::now() >= deadline) check_hresult(timeoutResult);
+            std::this_thread::sleep_for(100ms);
+        }
+    } while (BluetoothFindNextRadio(radios.get(), &handle));
+    const auto error = GetLastError();
+    if (error != ERROR_NO_MORE_ITEMS) check_hresult(HRESULT_FROM_WIN32(error));
+    if (!pairedDevice) check_hresult(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
+}
+
+void releaseAudio(uint64_t address, Clock::time_point deadline) {
+    const auto target = container(address, deadline);
+    const auto audio = enumerator();
+    for (auto flow : {eCapture, eRender}) {
+        for (const auto& endpoint : endpoints(audio.Get(), target, flow)) {
+            DWORD state = 0;
+            if (FAILED(endpoint->GetState(&state)) || state != DEVICE_STATE_ACTIVE) continue;
+            try {
+                requestEndpoint(audio.Get(), endpoint.Get(), KSPROPERTY_ONESHOT_DISCONNECT);
+            } catch (const winrt::hresult_error&) {
+                // The radio can still disconnect the device if an endpoint rejects the request.
+            }
+        }
+    }
 }
 } // namespace
 
@@ -217,5 +275,14 @@ int32_t ap_get_state(uint64_t address, int32_t* state) {
     });
 }
 
-int32_t ap_connect(uint64_t address) { return switchPlayback(address, true); }
-int32_t ap_disconnect(uint64_t address) { return switchPlayback(address, false); }
+int32_t ap_connect(uint64_t address) { return connectPlayback(address); }
+int32_t ap_disconnect(uint64_t address) {
+    return call([&] {
+        try {
+            releaseAudio(address, Clock::now() + 5s);
+        } catch (const winrt::hresult_error&) {
+            // There may be a Bluetooth connection even when no audio endpoint is available.
+        }
+        disconnectDevice(address);
+    });
+}
