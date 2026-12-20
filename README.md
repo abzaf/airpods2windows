@@ -75,8 +75,12 @@ Run the decoder checks after the native build with:
   source. It shares its decoder with the DLL and builds to
   `build/native/Release/applePodsPro.exe`.
 - [tools/legacy](tools/legacy) contains the earlier Win32 prototype. Its
-  original CLI is available at Git commit `ce94d96`.
+  Windows CLI includes the standalone audio and GATT experiments from
+  [the experiment changelog](changelog.md).
 - [tests/native](tests/native) contains the CTest programs.
 - [docs/spike](docs/spike) contains the original requirements and test results.
   The five-second switching target, audible playback, and iPhone reclamation
   require hardware checks.
+
+See the [CLI reference](docs/spike/cli-reference.md) for standalone diagnostics
+and their build and run commands.

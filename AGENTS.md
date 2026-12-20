@@ -12,6 +12,11 @@ between Windows and an iPhone.
 - `tools/diagnostics/` and `tools/legacy/`: standalone diagnostics and the Win32 prototype.
 - `docs/spike/spikePRD.md`: scope, hardware constraints, acceptance checks, and the exploratory plan. Read it before contributing.
 - `docs/spike/spike-notes.md`: hardware results and language decision.
+- `changelog.md`: upstream experiment history and hardware results.
+- `brainstorm.txt`: user-maintained ideas and progress notes.
+
+Read `brainstorm.txt` for context before contributing. Edit it only when the
+user explicitly asks. Proposed ideas in it do not authorize implementation.
 
 ## Build, Test, and Development Commands
 
@@ -33,7 +38,9 @@ requires the Windows 11 laptop, AirPods, and iPhone described in the spike plan.
 Keep Markdown concise, with descriptive headings, fenced command examples, and relative file references. Follow the existing documentation style.
 
 Follow the surrounding C# and C++ conventions. Identify Bluetooth devices by
-address rather than display name.
+numeric address and Windows device ID. Treat Classic pairing and current BLE
+addresses as separate identities. Require verified membership before merging
+advertisements.
 
 ## Testing Guidelines
 
@@ -41,6 +48,12 @@ Use the manual pass/fail acceptance checks in `docs/spike/spikePRD.md`: pull to 
 
 Record timings, errors, hardware context, and unresolved questions in
 `docs/spike/spike-notes.md`.
+
+Report whether validation used real hardware or a build and simulated checks.
+For decoder changes, check payload bounds, supported formats, left and right
+mapping, missing values, and freshness. Verify audible playback separately
+from endpoint activation. A GATT result of `Unreachable` leaves the device's
+service inventory unknown.
 
 ## Commit & Pull Request Guidelines
 
