@@ -1,5 +1,19 @@
 # Bluetooth switching spike notes
 
+## Notification-area verification
+
+On Windows 11, the Release build and both native CTest checks passed. The mock
+app opened from the tray overflow, restored from minimized, retained live
+readings through three hide and reopen cycles, and completed both switch
+actions. Quit worked before first open and with the window hidden or visible.
+A separate mock check held a switch and a poll in flight. Repeated Quit
+stopped polling and waited for both tasks.
+
+File Explorer opened the published x64 app, which enumerated the paired
+AirPods. A temporary shortcut opened the published mock in tray-only mode.
+Fresh sign-in and physical switching cycles with audible laptop playback and
+iPhone reclamation are pending.
+
 ## Status
 
 Prepared on 2026-11-15. The agent has written the single-file `spike.cpp` using

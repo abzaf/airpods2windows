@@ -26,6 +26,30 @@ has been built. To try the interface with simulated hardware, run:
 & .\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe --mock
 ~~~
 
+Click the AirPods icon in the Windows notification area to open the window.
+Look under the taskbar chevron if Windows puts it in the overflow. **X** hides
+the window. Right-click the icon for **Open AirPods** or **Quit**.
+
+### Publish and launch from File Explorer
+
+After the native Release build above, publish to a folder you can keep in place.
+This framework-dependent build requires the .NET 11 x64 Runtime.
+
+~~~powershell
+dotnet publish AirPods.Desktop/AirPods.Desktop.csproj -c Release -r win-x64 --self-contained false -o build/publish/win-x64
+Get-Item build/publish/win-x64/AirPods.Desktop.exe, build/publish/win-x64/AirPodsNative.dll
+~~~
+
+Keep the entire publish folder together. Double-click `AirPods.Desktop.exe` in
+File Explorer or create a shortcut to it.
+
+To start in the notification area at sign-in, open `shell:startup` from File
+Explorer's address bar and place a shortcut there. In the shortcut's
+**Target** field, use the full quoted executable path followed by `--tray`,
+for example `"C:\Apps\AirPods2Windows\AirPods.Desktop.exe" --tray`. Delete that
+shortcut to turn off startup. For a simulated tray-only launch, use
+`--tray --mock`.
+
 Choose the AirPods by name and Bluetooth address. The window checks playback
 state while a device is selected. **Refresh** also reloads the paired-device
 list. **Connect to Windows** is available when Windows playback is inactive.

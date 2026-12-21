@@ -8,37 +8,55 @@ public sealed partial class MainWindow : Window
 {
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private AirPodsViewModel ViewModel => (AirPodsViewModel)DataContext!;
-    private bool closing;
-    private bool readyToClose;
+    private Task poll = Task.CompletedTask;
+    private Task action = Task.CompletedTask;
+    private bool started;
+    private bool quitting;
 
     public MainWindow()
     {
         InitializeComponent();
-        timer.Tick += async (_, _) =>
+        timer.Tick += (_, _) =>
         {
-            await Task.WhenAll(ViewModel.Live.UpdateAsync(), ViewModel.CheckPlaybackAsync());
+            if (poll.IsCompleted && !quitting)
+                poll = Task.WhenAll(ViewModel.Live.UpdateAsync(), ViewModel.CheckPlaybackAsync());
         };
-        Opened += async (_, _) =>
+        Opened += (_, _) =>
         {
+            if (started || quitting) return;
+            started = true;
+            action = ViewModel.RefreshAsync();
             timer.Start();
-            await ViewModel.RefreshAsync();
         };
-        Closing += CloseMonitor;
+        Closing += (_, args) =>
+        {
+            if (args.CloseReason != WindowCloseReason.WindowClosing) return;
+            args.Cancel = true;
+            Hide();
+        };
     }
 
-    private async void CloseMonitor(object? sender, WindowClosingEventArgs args)
+    public async Task PrepareToQuitAsync()
     {
-        if (readyToClose) return;
-        args.Cancel = true;
-        if (closing) return;
-        closing = true;
+        quitting = true;
         timer.Stop();
-        await ViewModel.Live.CloseAsync();
-        readyToClose = true;
-        Dispatcher.UIThread.Post(Close);
+        IsEnabled = false;
+        try
+        {
+            await Task.WhenAll(action, poll);
+        }
+        finally
+        {
+            await ViewModel.Live.CloseAsync();
+        }
     }
 
-    private async void Reload(object? sender, RoutedEventArgs args) => await ViewModel.RefreshAsync();
-    private async void Connect(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(true);
-    private async void Release(object? sender, RoutedEventArgs args) => await ViewModel.SwitchAsync(false);
+    private void Reload(object? sender, RoutedEventArgs args) => RunAction(ViewModel.RefreshAsync);
+    private void Connect(object? sender, RoutedEventArgs args) => RunAction(() => ViewModel.SwitchAsync(true));
+    private void Release(object? sender, RoutedEventArgs args) => RunAction(() => ViewModel.SwitchAsync(false));
+
+    private void RunAction(Func<Task> run)
+    {
+        if (!quitting && action.IsCompleted) action = run();
+    }
 }
