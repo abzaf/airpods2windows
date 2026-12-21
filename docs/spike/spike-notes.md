@@ -75,6 +75,11 @@ not prove audible playback. Be able to explain every line of your program.
 
 ## Fallback and release
 
+The Windows media-session pause was verified with a muted local player. A
+second request left the player paused. The simulated GUI completed both
+switch actions. Pause and Bluetooth release together still need an AirPods
+hardware check.
+
 On the Windows 11 laptop with AirPods Pro 3, the audio-only release and a
 Bluetooth-link-only release both allowed a quick reconnect. Releasing the
 active audio endpoints before disconnecting the link returned in 321 ms. The

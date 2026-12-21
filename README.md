@@ -30,8 +30,10 @@ Choose the AirPods by name and Bluetooth address. The window checks playback
 state while a device is selected. **Refresh** also reloads the paired-device
 list. **Connect to Windows** is available when Windows playback is inactive.
 **Release from Windows** is available while Windows playback or Bluetooth is
-connected. Release disconnects the audio endpoints and Bluetooth link while
-keeping the pairing. To switch back, select the AirPods on your iPhone.
+connected. Release asks Windows to pause its current playing media session
+before disconnecting the audio endpoints and Bluetooth link. Disconnect
+continues if the media app cannot be paused. To switch back, select the AirPods
+on your iPhone.
 
 ## Live battery and ear status
 
