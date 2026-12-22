@@ -14,6 +14,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
+#include <winrt/Windows.Media.Control.h>
 #include "device-identity.h"
 #include <algorithm>
 #include <chrono>
@@ -292,6 +293,29 @@ int32_t ap_get_connection_state(uint64_t address, int32_t* playbackActive, int32
 }
 
 int32_t ap_connect(uint64_t address) { return connectPlayback(address); }
+
+int32_t ap_pause_current_media() {
+    using namespace winrt::Windows::Media::Control;
+    bool paused = false;
+    const auto result = call([&] {
+        const auto deadline = Clock::now() + 1s;
+        const auto manager = airpods::awaitResult(
+            GlobalSystemMediaTransportControlsSessionManager::RequestAsync(), deadline);
+        if (!manager) return;
+        const auto session = manager.GetCurrentSession();
+        if (!session) return;
+
+        const auto playback = session.GetPlaybackInfo();
+        if (!playback || playback.PlaybackStatus() !=
+                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) return;
+        const auto controls = playback.Controls();
+        if (!controls || !controls.IsPauseEnabled() || Clock::now() >= deadline) return;
+
+        paused = airpods::awaitResult(session.TryPauseAsync(), deadline);
+    });
+    return result == S_OK && !paused ? S_FALSE : result;
+}
+
 int32_t ap_disconnect(uint64_t address) {
     return call([&] {
         try {

@@ -1,5 +1,19 @@
 # Bluetooth switching spike notes
 
+## Notification-area verification
+
+On Windows 11, the Release build and both native CTest checks passed. The mock
+app opened from the tray overflow, restored from minimized, retained live
+readings through three hide and reopen cycles, and completed both switch
+actions. Quit worked before first open and with the window hidden or visible.
+A separate mock check held a switch and a poll in flight. Repeated Quit
+stopped polling and waited for both tasks.
+
+File Explorer opened the published x64 app, which enumerated the paired
+AirPods. A temporary shortcut opened the published mock in tray-only mode.
+Fresh sign-in and physical switching cycles with audible laptop playback and
+iPhone reclamation are pending.
+
 ## Status
 
 Prepared on 2026-11-15. The agent has written the single-file `spike.cpp` using
@@ -74,6 +88,11 @@ endpoint mapping, topology traversal, request, and why its return value does
 not prove audible playback. Be able to explain every line of your program.
 
 ## Fallback and release
+
+The Windows media-session pause was verified with a muted local player. A
+second request left the player paused. The simulated GUI completed both
+switch actions. Pause and Bluetooth release together still need an AirPods
+hardware check.
 
 On the Windows 11 laptop with AirPods Pro 3, the audio-only release and a
 Bluetooth-link-only release both allowed a quick reconnect. Releasing the

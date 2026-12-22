@@ -41,6 +41,8 @@ public sealed partial class NativeAirPodsService : IAirPodsService
     private static partial int GetConnectionState(ulong address, out int playback, out int bluetooth);
     [LibraryImport(Library, EntryPoint = "ap_connect")]
     private static partial int Connect(ulong address);
+    [LibraryImport(Library, EntryPoint = "ap_pause_current_media")]
+    private static partial int PauseCurrentMedia();
     [LibraryImport(Library, EntryPoint = "ap_disconnect")]
     private static partial int Disconnect(ulong address);
 
@@ -59,7 +61,17 @@ public sealed partial class NativeAirPodsService : IAirPodsService
     });
 
     public Task SetPlaybackStateAsync(ulong address, bool connected) => Task.Run(() =>
-        Check(connected ? Connect(address) : Disconnect(address)));
+    {
+        if (connected)
+        {
+            Check(Connect(address));
+            return;
+        }
+
+        // A failed or unavailable pause must not prevent releasing the AirPods.
+        _ = PauseCurrentMedia();
+        Check(Disconnect(address));
+    });
 
     private static unsafe BluetoothDevice[] ReadDevices()
     {

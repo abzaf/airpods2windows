@@ -21,6 +21,8 @@ __declspec(dllexport) int32_t ap_get_state(uint64_t address, int32_t* active);
 __declspec(dllexport) int32_t ap_get_connection_state(uint64_t address, int32_t* playbackActive,
                                                      int32_t* bluetoothConnected);
 __declspec(dllexport) int32_t ap_connect(uint64_t address);
+// S_OK if Windows accepted the pause request, S_FALSE if there was nothing to pause.
+__declspec(dllexport) int32_t ap_pause_current_media(void);
 __declspec(dllexport) int32_t ap_disconnect(uint64_t address);
 
 #ifdef __cplusplus
