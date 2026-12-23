@@ -27,11 +27,19 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     }
     public bool HasFeedback => Feedback.Length > 0;
     public bool HasSelection => Selected is not null;
-    public string DeviceTitle => Selected?.Name ?? "AirPods Switcher";
+    public string DeviceTitle => Selected?.Name ?? "Choose a device";
     public bool CanRefresh => !busy;
     public bool CanConnect => !busy && connection is { PlaybackActive: false };
     public bool CanRelease => !busy &&
         (connection is { BluetoothConnected: true } or { PlaybackActive: true });
+
+    // PlaybackActive describes the Windows render endpoint, not the default output.
+    public bool IsPlaybackActive => connection is { PlaybackActive: true };
+    public string SelectedMarker => IsPlaybackActive ? "✓ Windows playback active" : "Selected";
+    public bool CanSwitch => CanConnect || CanRelease;
+    public string SwitchLabel => IsPlaybackActive ? "Release from Windows" : "Connect to Windows";
+    // In the Bluetooth-only state both of the original operations remain available.
+    public bool ShowSecondaryRelease => connection is { BluetoothConnected: true, PlaybackActive: false };
 
     public BluetoothDevice? Selected
     {
@@ -104,7 +112,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
             var state = await service.GetConnectionStateAsync(address);
             if (started == revision)
             {
-                string status = state.PlaybackActive ? "Connected to Windows" :
+                string status = state.PlaybackActive ? "Windows playback active" :
                     state.BluetoothConnected ? "Bluetooth connected · Windows playback inactive" :
                     "Not connected to Windows for playback";
                 ShowConnection(state, status);
@@ -153,6 +161,11 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     {
         Changed(nameof(CanConnect));
         Changed(nameof(CanRelease));
+        Changed(nameof(IsPlaybackActive));
+        Changed(nameof(SelectedMarker));
+        Changed(nameof(CanSwitch));
+        Changed(nameof(SwitchLabel));
+        Changed(nameof(ShowSecondaryRelease));
     }
 
     private void SetBusy(bool value)
