@@ -35,18 +35,39 @@ async Task Run()
         .Single(b => b.Content?.ToString() == "Release from Windows" && !b.Classes.Contains("primary"));
 
     Require(picker.ItemCount == 2 && vm.Selected?.Address == TestDevices.AirPods, "AirPods auto-selected");
-    Require(primary.IsEnabled && primary.Content?.ToString() == "Connect to Windows", "Connect available initially");
+    Require(primary.IsEnabled && primary.Content?.ToString() == "Switch to AirPods", "Connect available initially");
     Require(!release.IsVisible, "Only primary action shown initially");
+    Require(window.ClientSize.Width == 380 && primary.Bounds.Height >= 36 &&
+        primary.Bounds.Width < window.ClientSize.Width - 40, "Compact window and content-width action");
     await Capture("ready");
+    await Scale(1.5);
+    await Capture("ready-150");
+    await Scale(1);
+
+    // Tab from the device list to the switch action and activate using Enter.
+    var selectedItem = (ListBoxItem)picker.ContainerFromIndex(0)!;
+    Require(selectedItem.Focus(), "Focus device row");
+    await Key(PhysicalKey.Tab);
+    Require(primary.IsFocused, "Tab reaches the primary action");
+    await Capture("keyboard-focus");
 
     // Exercise the same button and keyboard activation as a desktop user.
-    await Press(primary, PhysicalKey.Space);
+    await Key(PhysicalKey.Enter);
+    await WaitFor(() => !vm.CanSwitch);
+    Require(!primary.IsEnabled && vm.Feedback.Contains("Connecting"), "Busy state disables switch and gives feedback");
+    await Capture("busy");
+    await Scale(1.5);
+    await Capture("busy-150");
+    await Scale(1);
     await WaitFor(() => vm.IsPlaybackActive && vm.CanSwitch);
     Require(service.LastSwitch == (TestDevices.AirPods, true), "Connect targets selected Bluetooth address");
     Require(primary.Content?.ToString() == "Release from Windows", "Primary changes to Release");
     Require(window.GetVisualDescendants().OfType<TextBlock>().Any(t =>
-        t.IsVisible && t.Text == "✓ Windows playback active"), "Active render endpoint marked on row");
+        t.IsVisible && t.Text == "✓ Current output"), "Active render endpoint marked on row");
     await Capture("connected");
+    await Scale(1.5);
+    await Capture("connected-150");
+    await Scale(1);
 
     await Press(primary, PhysicalKey.Space);
     await WaitFor(() => vm.CanConnect);
@@ -76,6 +97,34 @@ async Task Run()
     Require(!vm.IsPlaybackActive, "Failure does not falsely mark playback active");
     await Capture("failure");
 
+    // Refresh with a long name and then no devices; check wrapping and hidden telemetry.
+    service.Devices = [new(TestDevices.AirPods, "Abdullah’s AirPods Pro 3 — Personal Wireless Headphones"), new(TestDevices.Other, "Studio Headphones")];
+    await vm.RefreshAsync();
+    await WaitFor(() => vm.CanConnect);
+    await Capture("long-name");
+    await Scale(1.5);
+    await Capture("long-name-150");
+    await Scale(1);
+
+    service.Devices = [new(TestDevices.AirPods, "AirPods Pro 3"), new(TestDevices.Other, "Studio Headphones"),
+        .. Enumerable.Range(1, 8).Select(n => new BluetoothDevice((ulong)n, $"Paired device {n}"))];
+    await vm.RefreshAsync();
+    await WaitFor(() => vm.CanConnect);
+    Require(picker.ItemCount == 10 && picker.Bounds.Height <= 180, "Large paired list stays in bounded viewport");
+    await Capture("overflow");
+
+    service.Devices = [];
+    await vm.RefreshAsync();
+    await WaitFor(() => !vm.HasSelection && !vm.Live.HasMatchedReadings);
+    Require(!primary.IsEnabled && picker.ItemCount == 0 && vm.Feedback.Contains("Pair your AirPods"), "Empty state disables switch, omits telemetry and gives pairing guidance");
+    await Capture("empty");
+    await Scale(1.5);
+    await Capture("empty-150");
+    await Scale(1);
+    service.Devices = [new(TestDevices.AirPods, "AirPods Pro 3"), new(TestDevices.Other, "Studio Headphones")];
+    await vm.RefreshAsync();
+    await WaitFor(() => vm.CanConnect);
+
     // X should hide instead of disposing the window; reopening preserves selection.
     window.Close();
     Require(!window.IsVisible, "Close hides window");
@@ -90,12 +139,26 @@ async Task Run()
         await Task.Delay(100);
         Dispatcher.UIThread.RunJobs();
         using var image = window.CaptureRenderedFrame() ?? throw new Exception("No rendered frame");
+        Require(Math.Abs(image.PixelSize.Width - 380 * window.RenderScaling) <= 1, "Frame width at scale");
         image.Save(Path.Combine(output, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+    }
+
+    async Task Scale(double scaling)
+    {
+        window.SetRenderScaling(scaling);
+        await Task.Delay(100);
+        Dispatcher.UIThread.RunJobs();
+        Require(window.RenderScaling == scaling, $"Render scale {scaling:P0}");
     }
 
     async Task Press(Control control, PhysicalKey key)
     {
         Require(control.Focus(), "Focus " + control.GetType().Name);
+        await Key(key);
+    }
+
+    async Task Key(PhysicalKey key)
+    {
         window.KeyPressQwerty(key, RawInputModifiers.None);
         window.KeyReleaseQwerty(key, RawInputModifiers.None);
         await Task.Delay(20);
@@ -134,15 +197,16 @@ sealed class TestDevices : IAirPodsService
     };
     public (ulong, bool) LastSwitch { get; private set; }
     public bool FailNext { get; set; }
-    public Task<BluetoothDevice[]> GetDevicesAsync() => Task.FromResult<BluetoothDevice[]>(
-        [new(AirPods, "AirPods Pro 3"), new(Other, "Studio Headphones")]);
+    public BluetoothDevice[] Devices { get; set; } =
+        [new(AirPods, "AirPods Pro 3"), new(Other, "Studio Headphones")];
+    public Task<BluetoothDevice[]> GetDevicesAsync() => Task.FromResult(Devices);
     public Task<bool> GetPlaybackStateAsync(ulong address) => Task.FromResult(state[address].PlaybackActive);
     public Task<AirPodsConnectionState> GetConnectionStateAsync(ulong address) => Task.FromResult(state[address]);
     public void SetBluetoothOnly(ulong address) => state[address] = new(false, true);
     public async Task SetPlaybackStateAsync(ulong address, bool connected)
     {
         LastSwitch = (address, connected);
-        await Task.Delay(150);
+        await Task.Delay(1400);
         if (FailNext)
         {
             FailNext = false;

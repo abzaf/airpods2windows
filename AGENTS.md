@@ -6,6 +6,8 @@ This repository contains a Windows 11 app for switching AirPods Pro 3 audio
 between Windows and an iPhone.
 
 - `AirPods.Desktop/`: Avalonia window, view models, and assets.
+- `design/README.md`: UI design specification; follow it for desktop UI changes.
+- `design/refs/`: design-only references; do not package these in the app.
 - `AirPods.Interop/`: C# wrappers and mock services.
 - `AirPods.Native/`: C++ Bluetooth and audio DLL.
 - `tests/native/`: native tests registered with CTest.

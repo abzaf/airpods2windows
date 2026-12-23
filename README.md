@@ -52,8 +52,9 @@ shortcut to turn off startup. For a simulated tray-only launch, use
 
 Choose the AirPods by name and Bluetooth address. The window checks playback
 state while a device is selected. **Refresh** also reloads the paired-device
-list. The primary switch action is **Connect to Windows** when playback is
-inactive and **Release from Windows** when playback is active. If Bluetooth
+list. The primary switch action is **Switch to AirPods** (or **Connect to
+Windows** for another device) when playback is inactive and **Release from
+Windows** when playback is active. If Bluetooth
 is connected but playback is inactive, **Release from Windows** is also
 available as a secondary action. Release asks Windows to pause its current playing media session
 before disconnecting the audio endpoints and Bluetooth link. Disconnect
@@ -63,8 +64,9 @@ on your iPhone.
 ## Live battery and ear status
 
 The app selects your AirPods automatically when there is one paired entry
-named AirPods. If there are several, choose the pair you want. The compact light window marks the selected pair when its Windows playback
-endpoint is active (this does not prove it is the default audio output).
+named AirPods. If there are several, choose the pair you want. The compact
+light window marks the selected pair as **Current output** when its Windows
+playback endpoint is active (this does not prove it is the default audio output).
 It shows live battery and ear status when it receives a matching BLE report.
 
 Battery estimates use 10-percent steps. Case battery appears when relayed by a
@@ -95,10 +97,14 @@ dotnet run --project tests/desktop-smoke -c Release -- build/desktop-smoke
 ~~~
 
 It exercises the actual window with simulated paired devices, keyboard
-selection and activation, connect/release (including Bluetooth-only release),
-error feedback, and hide/reopen. PNG frames are saved in the specified directory.
-Native Windows controls, tray behavior and real audio routing still require
-the Windows hardware acceptance checks.
+selection (Tab and arrows), activation (Enter and Space), connect/release
+(including Bluetooth-only release), busy/empty/error states, long names,
+list overflow and hide/reopen. PNG frames at 100% and 150% simulated scaling
+are saved in the specified directory. Native Windows chrome and DPI,
+tray behavior and real audio routing still require Windows checks.
+
+See the [desktop design specification](design/README.md) for UI tokens and
+the design-only references.
 
 ## Components
 

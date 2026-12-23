@@ -35,9 +35,11 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
 
     // PlaybackActive describes the Windows render endpoint, not the default output.
     public bool IsPlaybackActive => connection is { PlaybackActive: true };
-    public string SelectedMarker => IsPlaybackActive ? "✓ Windows playback active" : "Selected";
+    public string SelectedMarker => IsPlaybackActive ? "✓ Current output" : "Selected";
     public bool CanSwitch => CanConnect || CanRelease;
-    public string SwitchLabel => IsPlaybackActive ? "Release from Windows" : "Connect to Windows";
+    public string SwitchLabel => IsPlaybackActive ? "Release from Windows" :
+        Selected?.Name.Contains("AirPods", StringComparison.OrdinalIgnoreCase) == true
+            ? "Switch to AirPods" : "Connect to Windows";
     // In the Bluetooth-only state both of the original operations remain available.
     public bool ShowSecondaryRelease => connection is { BluetoothConnected: true, PlaybackActive: false };
 
@@ -56,6 +58,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
             }
             Changed(nameof(HasSelection));
             Changed(nameof(DeviceTitle));
+            Changed(nameof(SwitchLabel));
             _ = CheckPlaybackAsync();
         }
     }
@@ -113,8 +116,8 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
             if (started == revision)
             {
                 string status = state.PlaybackActive ? "Windows playback active" :
-                    state.BluetoothConnected ? "Bluetooth connected · Windows playback inactive" :
-                    "Not connected to Windows for playback";
+                    state.BluetoothConnected ? "Bluetooth connected · playback inactive" :
+                    "Not connected to Windows";
                 ShowConnection(state, status);
             }
         }
@@ -133,7 +136,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
         try
         {
             await service.SetPlaybackStateAsync(device.Address, connected);
-            Feedback = connected ? "Play audio to verify the output." : "";
+            Feedback = "";
         }
         catch (Exception error)
         {

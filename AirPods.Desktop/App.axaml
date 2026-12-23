@@ -17,13 +17,18 @@
     <Application.Resources>
         <ResourceDictionary>
             <SolidColorBrush x:Key="WindowSurface">#F5F5F7</SolidColorBrush>
-            <SolidColorBrush x:Key="MainText">#202124</SolidColorBrush>
-            <SolidColorBrush x:Key="MutedText">#62656C</SolidColorBrush>
+            <SolidColorBrush x:Key="MainText">#1D1D1F</SolidColorBrush>
+            <SolidColorBrush x:Key="MutedText">#616168</SolidColorBrush>
+            <SolidColorBrush x:Key="DecorativeText">#86868B</SolidColorBrush>
             <SolidColorBrush x:Key="Separator">#D2D2D7</SolidColorBrush>
-            <SolidColorBrush x:Key="SelectedSurface">#E6E8ED</SolidColorBrush>
-            <SolidColorBrush x:Key="HoverSurface">#EFF0F3</SolidColorBrush>
-            <SolidColorBrush x:Key="ActionAccent">#006BDA</SolidColorBrush>
-            <SolidColorBrush x:Key="BatteryFill">#28804E</SolidColorBrush>
+            <SolidColorBrush x:Key="SelectedSurface">#EDEDF0</SolidColorBrush>
+            <SolidColorBrush x:Key="HoverSurface">#EFEFF2</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionAccent">#007AFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionHover">#006DE5</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionPressed">#005FC7</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionLabel">#FFFFFF</SolidColorBrush>
+            <CornerRadius x:Key="ActionRadius">10</CornerRadius>
+            <FontWeight x:Key="EmphasisWeight">SemiBold</FontWeight>
         </ResourceDictionary>
     </Application.Resources>
     <Application.Styles>
