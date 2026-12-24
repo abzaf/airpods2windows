@@ -1,5 +1,25 @@
 # Bluetooth switching spike notes
 
+## Compact design specification refinement
+
+Implemented the 380-DIP light utility defined in [the design specification](../../design/README.md).
+The headless Avalonia smoke check covers the current-output marker, Tab, Enter,
+Space and arrow navigation, the content-width action, Bluetooth-only release,
+long names, busy/empty/error states, bounded list overflow, hide/reopen,
+and simulated 100% and 150% scaling. The current-output marker remains tied
+to the selected pair’s Windows playback endpoint activation.
+Physical Windows DPI, chrome, tray, audible routing and switching are pending.
+
+## Compact light desktop UI
+
+The .NET 11 Release desktop build and Avalonia headless smoke assertions
+passed on Linux with simulated devices. The checks covered keyboard selection,
+button activation, connect and release, the playback-active indication,
+Bluetooth-only release, an out-of-range error, and hiding and reopening.
+The test captures use the actual Avalonia window content, not Windows non-client
+chrome. Windows tray controls, audible playback, reconnect latency and real
+AirPods/iPhone switching were not retested.
+
 ## Notification-area verification
 
 On Windows 11, the Release build and both native CTest checks passed. The mock

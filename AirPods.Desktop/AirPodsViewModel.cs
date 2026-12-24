@@ -27,11 +27,21 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     }
     public bool HasFeedback => Feedback.Length > 0;
     public bool HasSelection => Selected is not null;
-    public string DeviceTitle => Selected?.Name ?? "AirPods Switcher";
+    public string DeviceTitle => Selected?.Name ?? "Choose a device";
     public bool CanRefresh => !busy;
     public bool CanConnect => !busy && connection is { PlaybackActive: false };
     public bool CanRelease => !busy &&
         (connection is { BluetoothConnected: true } or { PlaybackActive: true });
+
+    // PlaybackActive describes the Windows render endpoint, not the default output.
+    public bool IsPlaybackActive => connection is { PlaybackActive: true };
+    public string SelectedMarker => IsPlaybackActive ? "✓ Current output" : "Selected";
+    public bool CanSwitch => CanConnect || CanRelease;
+    public string SwitchLabel => IsPlaybackActive ? "Release from Windows" :
+        Selected?.Name.Contains("AirPods", StringComparison.OrdinalIgnoreCase) == true
+            ? "Switch to AirPods" : "Connect to Windows";
+    // In the Bluetooth-only state both of the original operations remain available.
+    public bool ShowSecondaryRelease => connection is { BluetoothConnected: true, PlaybackActive: false };
 
     public BluetoothDevice? Selected
     {
@@ -48,6 +58,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
             }
             Changed(nameof(HasSelection));
             Changed(nameof(DeviceTitle));
+            Changed(nameof(SwitchLabel));
             _ = CheckPlaybackAsync();
         }
     }
@@ -104,9 +115,9 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
             var state = await service.GetConnectionStateAsync(address);
             if (started == revision)
             {
-                string status = state.PlaybackActive ? "Connected to Windows" :
-                    state.BluetoothConnected ? "Bluetooth connected · Windows playback inactive" :
-                    "Not connected to Windows for playback";
+                string status = state.PlaybackActive ? "Windows playback active" :
+                    state.BluetoothConnected ? "Bluetooth connected · playback inactive" :
+                    "Not connected to Windows";
                 ShowConnection(state, status);
             }
         }
@@ -125,7 +136,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
         try
         {
             await service.SetPlaybackStateAsync(device.Address, connected);
-            Feedback = connected ? "Play audio to verify the output." : "";
+            Feedback = "";
         }
         catch (Exception error)
         {
@@ -153,6 +164,11 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
     {
         Changed(nameof(CanConnect));
         Changed(nameof(CanRelease));
+        Changed(nameof(IsPlaybackActive));
+        Changed(nameof(SelectedMarker));
+        Changed(nameof(CanSwitch));
+        Changed(nameof(SwitchLabel));
+        Changed(nameof(ShowSecondaryRelease));
     }
 
     private void SetBusy(bool value)

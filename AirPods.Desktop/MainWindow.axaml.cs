@@ -52,7 +52,11 @@ public sealed partial class MainWindow : Window
     }
 
     private void Reload(object? sender, RoutedEventArgs args) => RunAction(ViewModel.RefreshAsync);
-    private void Connect(object? sender, RoutedEventArgs args) => RunAction(() => ViewModel.SwitchAsync(true));
+    private void Switch(object? sender, RoutedEventArgs args)
+    {
+        if (ViewModel.CanConnect) RunAction(() => ViewModel.SwitchAsync(true));
+        else if (ViewModel.CanRelease) RunAction(() => ViewModel.SwitchAsync(false));
+    }
     private void Release(object? sender, RoutedEventArgs args) => RunAction(() => ViewModel.SwitchAsync(false));
 
     private void RunAction(Func<Task> run)

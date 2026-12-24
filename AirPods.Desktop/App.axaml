@@ -1,7 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:themes="using:Avalonia.Themes.Fluent2"
-             x:Class="AirPods.Desktop.App">
+             x:Class="AirPods.Desktop.App" RequestedThemeVariant="Light">
     <TrayIcon.Icons>
         <TrayIcons>
             <TrayIcon Icon="/Assets/airpods.ico" ToolTipText="AirPods Switcher" Clicked="OpenAirPods">
@@ -16,28 +16,19 @@
     </TrayIcon.Icons>
     <Application.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="WindowSurface">#F1F2F6</SolidColorBrush>
-                    <SolidColorBrush x:Key="PanelSurface">#FFFFFF</SolidColorBrush>
-                    <SolidColorBrush x:Key="PanelBorder">#DBDEE7</SolidColorBrush>
-                    <SolidColorBrush x:Key="ReadingSurface">#F1F4F9</SolidColorBrush>
-                    <SolidColorBrush x:Key="MainText">#18202D</SolidColorBrush>
-                    <SolidColorBrush x:Key="MutedText">#4D576A</SolidColorBrush>
-                    <SolidColorBrush x:Key="ActionAccent">#135DB4</SolidColorBrush>
-                    <SolidColorBrush x:Key="BatteryFill">#25804D</SolidColorBrush>
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="WindowSurface">#171920</SolidColorBrush>
-                    <SolidColorBrush x:Key="PanelSurface">#222630</SolidColorBrush>
-                    <SolidColorBrush x:Key="PanelBorder">#3D4351</SolidColorBrush>
-                    <SolidColorBrush x:Key="ReadingSurface">#2D3340</SolidColorBrush>
-                    <SolidColorBrush x:Key="MainText">#F4F6FA</SolidColorBrush>
-                    <SolidColorBrush x:Key="MutedText">#BAC5D7</SolidColorBrush>
-                    <SolidColorBrush x:Key="ActionAccent">#195FB3</SolidColorBrush>
-                    <SolidColorBrush x:Key="BatteryFill">#70D49B</SolidColorBrush>
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
+            <SolidColorBrush x:Key="WindowSurface">#F5F5F7</SolidColorBrush>
+            <SolidColorBrush x:Key="MainText">#1D1D1F</SolidColorBrush>
+            <SolidColorBrush x:Key="MutedText">#616168</SolidColorBrush>
+            <SolidColorBrush x:Key="DecorativeText">#86868B</SolidColorBrush>
+            <SolidColorBrush x:Key="Separator">#D2D2D7</SolidColorBrush>
+            <SolidColorBrush x:Key="SelectedSurface">#EDEDF0</SolidColorBrush>
+            <SolidColorBrush x:Key="HoverSurface">#EFEFF2</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionAccent">#007AFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionHover">#006DE5</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionPressed">#005FC7</SolidColorBrush>
+            <SolidColorBrush x:Key="ActionLabel">#FFFFFF</SolidColorBrush>
+            <CornerRadius x:Key="ActionRadius">10</CornerRadius>
+            <FontWeight x:Key="EmphasisWeight">SemiBold</FontWeight>
         </ResourceDictionary>
     </Application.Resources>
     <Application.Styles>
