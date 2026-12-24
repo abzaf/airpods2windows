@@ -36,3 +36,6 @@ try {
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }
+
+# The expected native failure leaves $LASTEXITCODE set for the CI shell.
+exit 0
