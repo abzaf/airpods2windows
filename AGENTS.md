@@ -14,8 +14,11 @@ between Windows and an iPhone.
 - `tools/diagnostics/` and `tools/legacy/`: standalone diagnostics and the Win32 prototype.
 - `docs/spike/spikePRD.md`: scope, hardware constraints, acceptance checks, and the exploratory plan. Read it before contributing.
 - `docs/spike/spike-notes.md`: hardware results and language decision.
-- `changelog.md`: release changelog, with an `Unreleased` section once migrated.
-  Until migration, it contains the historical experiment record.
+- `changelog.md`: user-facing release changelog, with an `Unreleased` section.
+- `docs/spike/experiment-history.md`: preserved pre-versioning experiment record.
+- `Directory.Build.props`: central application version.
+- `update.ps1`: Windows development updater and standard publish location.
+- `docs/releases.md`: release preparation and tagging checklist.
 - `brainstorm.txt`: user-maintained ideas and progress notes.
 
 Read `brainstorm.txt` for context before contributing. Edit it only when the
@@ -129,16 +132,15 @@ Pull requests should explain the purpose, scope, validation performed, and remai
 
 - Use `build/publish/win-x64` as the standard publish location for the shortcut;
   keep the entire published application together, including `AirPodsNative.dll`.
-- The planned `update.ps1` must safely check local Git changes, pull `main` without
+- The `update.ps1` script must safely check local Git changes, pull `main` without
   discarding work, build native and managed components, publish to the stable
   location, preserve the prior working build on failure, and launch only after
   successful validation. Do not forcibly terminate an active switching operation.
 - Keep Git/build/publish instructions and any updater usage in `README.md` current.
   Once GitHub Releases are established, prefer versioned release packages for
   end-user installations rather than requiring Git or developer tooling.
-- If `Directory.Build.props`, `update.ps1`, Windows CI, release packaging, or the
-  changelog migration have not yet been implemented, treat them as follow-up
-  work under this standard, not as existing capabilities.
+- A version in source code is not a release until its tag and GitHub Release
+  have been explicitly created. Do not claim they exist before verification.
 
 ## Agent Instructions
 

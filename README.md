@@ -3,6 +3,41 @@
 A Windows 11 desktop app for switching AirPods playback between a PC and an
 iPhone. Pair the AirPods with both devices first.
 
+## Update an existing installation
+
+Run from the local repository in native Windows PowerShell. Quit the existing
+app from its notification-area menu first (X hides it).
+
+~~~powershell
+git switch main
+git pull --ff-only origin main
+.\update.ps1 -CreateShortcut
+~~~
+
+After the first update, use `.\update.ps1` to fetch and fast-forward `main`,
+build and test the native and managed components, publish the validated app to
+`build/publish/win-x64`, and launch it. The desktop shortcut points to that
+stable directory. The updater refuses dirty checkouts or a running switcher,
+never force-resets Git, and retains the previous installation as a
+`win-x64.previous-*` directory. Delete obsolete backups manually when no longer needed.
+`-CreateShortcut` is optional; it will not overwrite a shortcut pointing elsewhere.
+
+| Option | Purpose |
+| --- | --- |
+| `-Local` | Build the current clean checkout without fetching or switching branches. Useful for PR testing. |
+| `-Mock` | Skip the C++ build and publish simulated UI to the separate `build/publish/mock-win-x64` folder. |
+| `-NoLaunch` | Build and validate without starting the app. |
+| `-Tray` | Start in the notification area rather than opening the window. |
+| `-CreateShortcut` | Create a Windows desktop shortcut to the corresponding publish directory. |
+
+The updater requires .NET 11, Git and (for real Bluetooth) Visual Studio C++
+Build Tools. It supports the Visual Studio 2026 and 2027 generators; if an
+existing CMake cache uses a different generator, configure a fresh native
+build directory before retrying. The full commit and version are recorded in
+`build-info.json` next to the executable.
+
+See [release workflow](docs/releases.md) for versioning and release preparation.
+
 ## Build and run
 
 Use Windows PowerShell from the repository root. Install .NET 11 and Visual
