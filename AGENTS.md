@@ -14,7 +14,8 @@ between Windows and an iPhone.
 - `tools/diagnostics/` and `tools/legacy/`: standalone diagnostics and the Win32 prototype.
 - `docs/spike/spikePRD.md`: scope, hardware constraints, acceptance checks, and the exploratory plan. Read it before contributing.
 - `docs/spike/spike-notes.md`: hardware results and language decision.
-- `changelog.md`: upstream experiment history and hardware results.
+- `changelog.md`: release changelog, with an `Unreleased` section once migrated.
+  Until migration, it contains the historical experiment record.
 - `brainstorm.txt`: user-maintained ideas and progress notes.
 
 Read `brainstorm.txt` for context before contributing. Edit it only when the
@@ -63,7 +64,82 @@ Use concise, imperative commit subjects that describe the change.
 
 Pull requests should explain the purpose, scope, validation performed, and remaining hardware limitations. Link relevant issues when available. Keep changes within the spike's explicit goals; propose scope expansions separately.
 
-The branch should precede with feat/, docs/, patch/, fix/ depending on the task being worked. branch creation goes by task and if creation of a branch is relevant.
+## Version Control and Release Standard
+
+### Branching and review (GitHub Flow)
+
+- `main` is the reviewed integration branch; do not commit feature work directly to it.
+- Branch from the latest `main` for each task. Use `feat/` for features, `fix/`
+  for bug fixes, `docs/` for documentation, `patch/` for small maintenance changes,
+  and `release/` for release preparation. Do not introduce a separate `develop`
+  branch unless the project later needs one.
+- Keep commits focused, with concise imperative subjects (e.g. `feat: add global hotkey`).
+  Do not rewrite shared history or force-push another contributor's branch.
+- Open a pull request into `main`; include purpose, changes, validation evidence,
+  and remaining limitations. Link issues and include screenshots for UI changes.
+- Run relevant native CTest and managed desktop smoke checks; use Windows CI
+  when available. Distinguish automated, simulated, and physical hardware results.
+  Obtain review and passing required checks before merging. Do not claim unrun tests passed.
+- Merge reviewed PRs into `main`. Several PRs may contribute to one release;
+  a merge does not automatically require a new version, tag, or release.
+
+### Application versioning (Semantic Versioning)
+
+- Use `MAJOR.MINOR.PATCH` and optional prerelease identifiers (`-alpha.1`,
+  `-beta.1`, `-rc.1`). Increment major for breaking stable releases, minor for
+  backward-compatible features, and patch for backward-compatible bug fixes.
+  Versions before `1.0.0` are pre-stable; document compatibility changes explicitly.
+- Start with `0.1.0-alpha.1` for the existing desktop app after the versioning
+  implementation is merged; progress to `0.1.0` after the agreed release checks.
+  Do not retroactively assign tags to the old experiment history.
+- Centralize the managed application version in `Directory.Build.props` rather
+  than duplicating version literals across projects. Surface the version in the
+  Windows title bar and build metadata; retain the full Git commit SHA for provenance.
+- Treat Git commit SHAs as development-build identifiers, not substitutes for
+  a released version. Do not reuse, move, or overwrite published release tags.
+
+### Changelog and technical records
+
+- Adopt the Keep a Changelog structure in `changelog.md`: `Unreleased` first,
+  then released versions newest first (with release dates). Use relevant sections
+  such as Added, Changed, Deprecated, Removed, Fixed, and Security; document known
+  limitations where relevant.
+- Each feature or fix PR adds a concise user-facing entry under `Unreleased`.
+  Documentation-only or internal changes need an entry only if relevant to users.
+- Before converting the existing changelog, preserve its complete historical
+  experiment evidence in `docs/spike/experiment-history.md`; update links and keep
+  `docs/spike/spike-notes.md` as the current technical/hardware validation record.
+  Do not lose detailed test evidence or treat old observations as current behavior.
+- At release preparation, move the appropriate `Unreleased` entries into the new
+  version section, date the release, and retain a fresh `Unreleased` section.
+
+### Release preparation and distribution
+
+1. Prepare a release PR: update the central version and finalize the changelog.
+2. Build and test the native Windows x64 DLL and desktop app; run automated checks
+   and the appropriate physical acceptance checks. Document unresolved limitations.
+3. After the release PR is reviewed and merged, tag its exact `main` commit using
+   `vMAJOR.MINOR.PATCH` (or `v0.1.0-alpha.1` for the first prerelease).
+4. Publish a matching GitHub Release with the changelog notes and tested Windows x64
+   archive containing the app and compatible native DLL. Mark alpha/beta/RC builds
+   as prereleases. Do not package design references, local secrets, or diagnostics.
+5. Create tags and publish releases only when requested or approved by the maintainer.
+
+### Local development updates
+
+- Use `build/publish/win-x64` as the standard publish location for the shortcut;
+  keep the entire published application together, including `AirPodsNative.dll`.
+- The planned `update.ps1` must safely check local Git changes, pull `main` without
+  discarding work, build native and managed components, publish to the stable
+  location, preserve the prior working build on failure, and launch only after
+  successful validation. Do not forcibly terminate an active switching operation.
+- Keep Git/build/publish instructions and any updater usage in `README.md` current.
+  Once GitHub Releases are established, prefer versioned release packages for
+  end-user installations rather than requiring Git or developer tooling.
+- If `Directory.Build.props`, `update.ps1`, Windows CI, release packaging, or the
+  changelog migration have not yet been implemented, treat them as follow-up
+  work under this standard, not as existing capabilities.
+
 ## Agent Instructions
 
 During the spike, agents may write the program and must explain the APIs and the program as well. Contributors should be able to explain every line, as required by `docs/spike/spikePRD.md`.
