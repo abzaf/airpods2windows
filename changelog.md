@@ -15,7 +15,9 @@ published yet.
 - Live battery estimates, charging and in-ear status from matched BLE reports.
 - Notification-area icon, hide/reopen behavior and optional tray-only launch.
 - Best-effort media pause before releasing the Bluetooth audio connection.
-- Automatic pause of the current Windows media session when either AirPod is removed during Windows playback.
+- Automatic pause when two matched reports confirm an AirPod removal and
+  resume of the same Windows media session when both earbuds are back in
+  within 60 seconds.
 - Mock mode and automated desktop smoke checks.
 - Application version in the native window title and managed build metadata.
 - PowerShell development updater with a consistent publish location, test checks,

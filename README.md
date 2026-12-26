@@ -114,12 +114,13 @@ Battery and in-ear status appear automatically when the app receives matching
 readings. The app hides missing readings and readings older than 15 seconds.
 Changing devices clears the previous pair's readings.
 
-While the selected AirPods' Windows playback endpoint is active, a matched
-in-ear to out-of-ear reading for either AirPod asks Windows to pause its
-current media session. This requires the player to support Windows media
-controls. Missing ear readings and case changes alone do not trigger pause.
-The Bluetooth connection stays up, and reinserting an AirPod does not resume
-playback automatically.
+While the selected AirPods' Windows playback endpoint is active, two accepted
+advertisements showing a drop from both earbuds in ask Windows to pause its
+current media session. Two reports showing both earbuds in again can resume
+the same session within 60 seconds of a successful automatic pause. Playback
+or session changes reported by Windows cancel automatic resume. Missing or
+stale ear readings clear a pending confirmation. Both actions require a
+player that supports Windows media controls and leave Bluetooth connected.
 
 See [pairing notes](docs/blockers/pairing-notes.md) for the retrieval options
 and hardware blockers.
