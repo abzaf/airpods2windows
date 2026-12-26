@@ -14,6 +14,7 @@ public interface IAirPodsService
     Task<BluetoothDevice[]> GetDevicesAsync();
     Task<bool> GetPlaybackStateAsync(ulong address);
     Task<AirPodsConnectionState> GetConnectionStateAsync(ulong address);
+    Task<bool> PauseCurrentMediaAsync();
     Task SetPlaybackStateAsync(ulong address, bool connected);
 }
 
@@ -45,6 +46,13 @@ public sealed partial class NativeAirPodsService : IAirPodsService
     private static partial int PauseCurrentMedia();
     [LibraryImport(Library, EntryPoint = "ap_disconnect")]
     private static partial int Disconnect(ulong address);
+
+    public Task<bool> PauseCurrentMediaAsync() => Task.Run(() =>
+    {
+        int result = PauseCurrentMedia();
+        Check(result);
+        return result == 0;
+    });
 
     public Task<BluetoothDevice[]> GetDevicesAsync() => Task.Run(ReadDevices);
 
@@ -113,6 +121,8 @@ public sealed class MockAirPodsService : IAirPodsService
 {
     private static readonly BluetoothDevice[] Devices = [new(0x001122334455, "AirPods Pro 3")];
     private bool connected;
+
+    public Task<bool> PauseCurrentMediaAsync() => Task.FromResult(false);
 
     public Task<BluetoothDevice[]> GetDevicesAsync() => Task.FromResult(Devices);
     public Task<bool> GetPlaybackStateAsync(ulong address) => Task.FromResult(connected);

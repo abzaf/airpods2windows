@@ -4,7 +4,7 @@ using AirPods.Interop;
 
 namespace AirPods.Desktop;
 
-public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INotifyPropertyChanged
+public sealed class AirPodsViewModel(IAirPodsService service, bool mock, IBleService? ble = null) : INotifyPropertyChanged
 {
     private BluetoothDevice[] devices = [];
     private BluetoothDevice? selected;
@@ -17,7 +17,7 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public bool IsMock { get; } = mock;
-    public LiveStatusViewModel Live { get; } = new(mock ? new MockBleService() : new NativeBleService());
+    public LiveStatusViewModel Live { get; } = new(ble ?? (mock ? new MockBleService() : new NativeBleService()));
     public BluetoothDevice[] Devices { get => devices; private set => Set(ref devices, value); }
     public string Playback { get => playback; private set => Set(ref playback, value); }
     public string Feedback
@@ -125,6 +125,27 @@ public sealed class AirPodsViewModel(IAirPodsService service, bool mock) : INoti
         {
             if (started == revision) ShowConnection(null, "Windows connection status unavailable");
         }
+    }
+
+    public Task UpdateLiveAsync()
+    {
+        int started = revision;
+        return Live.UpdateAsync(async () =>
+        {
+            if (started != revision || busy || !IsPlaybackActive) return;
+            string message;
+            try
+            {
+                message = await service.PauseCurrentMediaAsync()
+                    ? "Paused after AirPod removal."
+                    : "Windows did not pause its current media session.";
+            }
+            catch (Exception error)
+            {
+                message = "Automatic pause failed. " + ErrorMessage(error);
+            }
+            if (started == revision && !busy) Feedback = message;
+        });
     }
 
     public async Task SwitchAsync(bool connected)

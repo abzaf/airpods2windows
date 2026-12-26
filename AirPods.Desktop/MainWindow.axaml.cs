@@ -24,7 +24,7 @@ public sealed partial class MainWindow : Window
         timer.Tick += (_, _) =>
         {
             if (poll.IsCompleted && !quitting)
-                poll = Task.WhenAll(ViewModel.Live.UpdateAsync(), ViewModel.CheckPlaybackAsync());
+                poll = Task.WhenAll(ViewModel.UpdateLiveAsync(), ViewModel.CheckPlaybackAsync());
         };
         Opened += (_, _) =>
         {

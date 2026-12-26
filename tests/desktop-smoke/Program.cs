@@ -24,6 +24,7 @@ if (failure is not null) throw failure;
 
 async Task Run()
 {
+    await VerifyAutomaticPause();
     var service = new TestDevices();
     var vm = new AirPodsViewModel(service, true);
     var window = new MainWindow { DataContext = vm };
@@ -169,6 +170,54 @@ async Task Run()
     }
 }
 
+static async Task VerifyAutomaticPause()
+{
+    var service = new TestDevices();
+    var ble = new TestEarReadings();
+    var vm = new AirPodsViewModel(service, true, ble);
+    service.SetConnected(TestDevices.AirPods, true);
+    await vm.RefreshAsync();
+
+    await Report(false, true);
+    Require(service.PauseRequests == 0, "Initial out-of-ear reading does not pause");
+    await Report(true, true);
+    await Report(false, true);
+    await Report(false, true);
+    Require(service.PauseRequests == 1 && vm.IsPlaybackActive && service.LastSwitch == default,
+        "Removing the left AirPod pauses once and keeps the connection");
+
+    await Report(true, true);
+    await Report(true, false);
+    Require(service.PauseRequests == 2, "Removing the right AirPod also pauses");
+    await Report(true, true);
+    await Report(null, true);
+    await Report(false, true);
+    await Report(false, true, caseCharging: true);
+    Require(service.PauseRequests == 2, "Missing ear readings and case-only changes do not pause");
+
+    await Report(true, true);
+    vm.Selected = vm.Devices.Single(device => device.Address == TestDevices.Other);
+    await WaitFor(() => vm.CanConnect);
+    await Report(false, true);
+    vm.Selected = vm.Devices.Single(device => device.Address == TestDevices.AirPods);
+    await WaitFor(() => vm.IsPlaybackActive);
+    await Report(false, true);
+    Require(service.PauseRequests == 2, "Changing the selected device resets the removal baseline");
+
+    service.SetConnected(TestDevices.AirPods, false);
+    await vm.CheckPlaybackAsync();
+    await Report(true, true);
+    await Report(false, false);
+    Require(service.PauseRequests == 2, "Removing AirPods with Windows playback inactive does not pause");
+    await vm.Live.CloseAsync();
+
+    Task Report(bool? left, bool? right, bool? caseCharging = null)
+    {
+        ble.Snapshot = new(new(null, null, left), new(null, null, right), new(null, caseCharging, null));
+        return vm.UpdateLiveAsync();
+    }
+}
+
 static void Require(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
@@ -200,6 +249,7 @@ sealed class TestDevices : IAirPodsService
         [Other] = new(false, false)
     };
     public (ulong, bool) LastSwitch { get; private set; }
+    public int PauseRequests { get; private set; }
     public bool FailNext { get; set; }
     public BluetoothDevice[] Devices { get; set; } =
         [new(AirPods, "AirPods Pro 3"), new(Other, "Studio Headphones")];
@@ -207,6 +257,12 @@ sealed class TestDevices : IAirPodsService
     public Task<bool> GetPlaybackStateAsync(ulong address) => Task.FromResult(state[address].PlaybackActive);
     public Task<AirPodsConnectionState> GetConnectionStateAsync(ulong address) => Task.FromResult(state[address]);
     public void SetBluetoothOnly(ulong address) => state[address] = new(false, true);
+    public void SetConnected(ulong address, bool connected) => state[address] = new(connected, connected);
+    public Task<bool> PauseCurrentMediaAsync()
+    {
+        PauseRequests++;
+        return Task.FromResult(true);
+    }
     public async Task SetPlaybackStateAsync(ulong address, bool connected)
     {
         LastSwitch = (address, connected);
@@ -218,4 +274,12 @@ sealed class TestDevices : IAirPodsService
         }
         state[address] = new(connected, connected);
     }
+}
+
+sealed class TestEarReadings : IBleService, IBleMonitor
+{
+    public BleSnapshot Snapshot { get; set; } = BleSnapshot.Empty;
+    public Task<IBleMonitor> OpenAsync(ulong pairedAddress) => Task.FromResult<IBleMonitor>(this);
+    public Task<BleSnapshot> ReadAsync() => Task.FromResult(Snapshot);
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

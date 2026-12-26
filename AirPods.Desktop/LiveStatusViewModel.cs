@@ -45,7 +45,7 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
         transition = ChangeMonitorAsync(transition, address, ++revision);
     }
 
-    public Task UpdateAsync()
+    public Task UpdateAsync(Func<Task> onEarbudRemoved)
     {
         if (closed || address is not ulong selected || !transition.IsCompleted) return Task.CompletedTask;
         if (monitor is not { } current)
@@ -54,7 +54,7 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
             transition = ChangeMonitorAsync(transition, selected, ++revision);
             return transition;
         }
-        if (update.IsCompleted) update = ReadAsync(current, revision);
+        if (update.IsCompleted) update = ReadAsync(current, revision, onEarbudRemoved);
         return update;
     }
 
@@ -92,20 +92,27 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
         }
     }
 
-    private async Task ReadAsync(IBleMonitor current, int started)
+    private async Task ReadAsync(IBleMonitor current, int started, Func<Task> onEarbudRemoved)
     {
+        BleSnapshot reading;
         try
         {
-            var reading = await current.ReadAsync();
-            if (started != revision) return;
-            Show(reading);
+            reading = await current.ReadAsync();
         }
         catch (Exception)
         {
             if (started != revision) return;
             MarkUnavailable();
             transition = ChangeMonitorAsync(transition, null, ++revision);
+            return;
         }
+        if (started != revision) return;
+
+        // Missing data resets the baseline. Only a known in-to-out change is a removal.
+        bool removed = (snapshot.Left.InEar == true && reading.Left.InEar == false)
+            || (snapshot.Right.InEar == true && reading.Right.InEar == false);
+        Show(reading);
+        if (removed) await onEarbudRemoved();
     }
 
     private void MarkUnavailable()
