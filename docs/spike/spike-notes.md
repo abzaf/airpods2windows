@@ -309,3 +309,12 @@ another workaround. No Bluetooth settings or driver changes are part of this tes
 - Source implementation compiles and runs on Windows per contributor report.
 - Exit criteria remain unmet: timing requirement fails; contributor understanding,
   complete switching cycles, and failure-case observations remain pending.
+
+## Guided verification and playback on AirPods Pro 3
+
+On the Windows laptop, the desktop Verify AirPods flow accepted two candidates
+at each of the open, close, and reopen steps and verified both for the session.
+With YouTube playing through the AirPods, the contributor confirmed that
+removing the right earbud paused playback and reinserting it resumed playback.
+Removal and reinsertion latency was not recorded. This run did not establish
+how long a verified session remains usable after its advertisers change.

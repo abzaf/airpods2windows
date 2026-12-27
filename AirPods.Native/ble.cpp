@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "ble.h"
+#include "verification.h"
 #include "pods-report.h"
 #include "ear-check.h"
 #include "irk.h"
@@ -45,6 +46,9 @@ struct Observation {
     airpods::EarCountCheck earCountCheck;
     airpods::EarAction mediaAction = airpods::EarAction::none;
     airpods::PairState pair;
+    std::optional<airpods::Verification<Advertiser>> verification;
+    std::set<Advertiser> verifiedSenders;
+    std::condition_variable_any verificationChanged;
     airpods::EarCheck<Advertiser> earCheck;
     std::optional<Advertiser> confirmedSender;
     airpods::Clock::time_point lastMerge{};
@@ -125,11 +129,36 @@ void runMedia(std::stop_token stop, const std::shared_ptr<Observation>& state) n
     }
 }
 
+void runVerification(std::stop_token stop, const std::shared_ptr<Observation>& state) {
+    std::unique_lock lock(state->mutex);
+    auto& verification = *state->verification;
+    while (!stop.stop_requested() && !state->stopped) {
+        auto verified = verification.advance(airpods::Clock::now());
+        if (!verified.empty()) {
+            for (const auto& sender : verified) state->members.insert(sender.first);
+            state->verifiedSenders = std::move(verified);
+        }
+        if (verification.step > airpods::VerificationStep::reopen) return;
+        const auto wake = verification.nextWake();
+        state->verificationChanged.wait_until(lock, stop, wake, [&] {
+            return state->stopped || verification.step > airpods::VerificationStep::reopen ||
+                verification.nextWake() != wake;
+        });
+    }
+}
+
 void observe(Observation& state, Advertiser sender, const airpods::PodsReport& report) {
     const std::lock_guard lock(state.mutex);
     if (state.stopped) return;
     const auto now = airpods::Clock::now();
     const auto [address, type] = sender;
+    if (state.verification) {
+        state.verification->observe(sender, report, now);
+        state.verificationChanged.notify_one();
+        if (report.model == 0x2027 && state.verifiedSenders.contains(sender))
+            merge(state, address, report, now);
+        return;
+    }
     if (state.selected == 0) {
         merge(state, address, report, now);
         return;
@@ -250,11 +279,13 @@ struct ApBleMonitor {
     void start() {
         watcher.ScanningMode(BluetoothLEScanningMode::Active);
         watcher.AllowExtendedAdvertisements(true);
-        DataWriter prefix;
-        prefix.WriteBytes(std::array<uint8_t, 3>{ 0x4c, 0x00, 0x07 });
-        BluetoothLEAdvertisementFilter filter;
-        filter.BytePatterns().Append(BluetoothLEAdvertisementBytePattern(0xff, 0, prefix.DetachBuffer()));
-        watcher.AdvertisementFilter(filter);
+        if (!state->verification) {
+            DataWriter prefix;
+            prefix.WriteBytes(std::array<uint8_t, 3>{ 0x4c, 0x00, 0x07 });
+            BluetoothLEAdvertisementFilter filter;
+            filter.BytePatterns().Append(BluetoothLEAdvertisementBytePattern(0xff, 0, prefix.DetachBuffer()));
+            watcher.AdvertisementFilter(filter);
+        }
 
         const std::weak_ptr<Observation> weak(state);
         received = watcher.Received(winrt::auto_revoke, [weak](auto const&, auto const& event) {
@@ -265,9 +296,11 @@ struct ApBleMonitor {
                 const std::lock_guard lock(observation->mutex);
                 observation->stopped = true;
                 observation->mediaChanged.notify_one();
+                observation->verificationChanged.notify_one();
             }
         });
         watcher.Start();
+        if (state->verification) verificationWorker = std::jthread(runVerification, state);
         if (state->selected != 0) mediaWorker = std::jthread(runMedia, state);
     }
 
@@ -277,6 +310,7 @@ struct ApBleMonitor {
             state->stopped = true;
         }
         mediaWorker.request_stop();
+        verificationWorker.request_stop();
         received.revoke();
         stopped.revoke();
         watcher.Stop();
@@ -286,6 +320,7 @@ struct ApBleMonitor {
     BluetoothLEAdvertisementWatcher::Received_revoker received;
     BluetoothLEAdvertisementWatcher::Stopped_revoker stopped;
     std::jthread mediaWorker;
+    std::jthread verificationWorker;
 };
 
 int32_t ap_ble_open(const uint64_t* members, uint32_t count, ApBleMonitor** monitor) {
@@ -336,6 +371,37 @@ int32_t ap_ble_open_for_device(uint64_t address, ApBleMonitor** monitor) {
     }
 }
 
+int32_t ap_ble_open_for_verification(uint64_t address, ApBleMonitor** monitor) {
+    if (!monitor) return E_POINTER;
+    *monitor = nullptr;
+    if (address == 0 || address >> 48) return E_INVALIDARG;
+    try {
+        Apartment apartment;
+        auto candidate = std::make_unique<ApBleMonitor>();
+        candidate->state->selected = address;
+        candidate->state->verification.emplace(airpods::Clock::now());
+        std::array<wchar_t, 32768> tracePath{};
+        const auto length = GetEnvironmentVariableW(L"AIRPODS_VERIFICATION_LOG", tracePath.data(),
+            static_cast<DWORD>(tracePath.size()));
+        if (length > 0 && length < tracePath.size())
+            candidate->state->verification->enableTrace(tracePath.data());
+        candidate->start();
+        *monitor = candidate.release();
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+}
+
+int32_t ap_ble_get_verification_step(ApBleMonitor* monitor, int32_t* step) {
+    if (!monitor || !step) return E_POINTER;
+    const auto& state = monitor->state;
+    const std::lock_guard lock(state->mutex);
+    if (!state->verification) return E_UNEXPECTED;
+    *step = static_cast<int32_t>(state->verification->step);
+    return S_OK;
+}
+
 int32_t ap_ble_save_irk(uint64_t address, const uint8_t* key, uint32_t size) {
     if (address == 0 || address >> 48 || (key ? size != 16 : size != 0)) return E_INVALIDARG;
     return airpods::saveIdentityKey(address, key);
@@ -345,7 +411,7 @@ int32_t ap_ble_read(ApBleMonitor* monitor, ApBleSnapshot* snapshot) {
     if (!monitor || !snapshot) return E_POINTER;
     try {
         const auto& state = monitor->state;
-        resolveAdvertisement(*state);
+        if (!state->verification) resolveAdvertisement(*state);
         const std::lock_guard lock(state->mutex);
         if (state->stopped) return HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_AVAILABLE);
         const auto now = airpods::Clock::now();

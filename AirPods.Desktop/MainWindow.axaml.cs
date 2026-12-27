@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void Verify(object? sender, RoutedEventArgs args) => RunAction(ViewModel.Live.VerifyAsync);
     private void Reload(object? sender, RoutedEventArgs args) => RunAction(ViewModel.RefreshAsync);
     private void Switch(object? sender, RoutedEventArgs args)
     {
