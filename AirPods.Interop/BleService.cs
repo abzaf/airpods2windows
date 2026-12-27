@@ -3,9 +3,12 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AirPods.Interop;
 
+public enum VerificationStep { Open, Close, Reopen, Matched, TimedOut, Ambiguous, Unavailable }
+
 public sealed record BlePart(int? Battery, bool? Charging, bool? InEar);
 public sealed record BleSnapshot(BlePart Left, BlePart Right, BlePart Case)
 {
+    public VerificationStep? Verification { get; init; }
     private static readonly BlePart Unknown = new(null, null, null);
     public static readonly BleSnapshot Empty = new(Unknown, Unknown, Unknown);
 }
@@ -44,10 +47,12 @@ public sealed partial class NativeBleService : IBleService
         public NativePart Case;
     }
 
-    [LibraryImport(Library, EntryPoint = "ap_ble_open_for_device")]
+    [LibraryImport(Library, EntryPoint = "ap_ble_open_for_verification")]
     private static partial int Open(ulong pairedAddress, out nint handle);
     [LibraryImport(Library, EntryPoint = "ap_ble_read")]
     private static partial int Read(MonitorHandle handle, out NativeSnapshot snapshot);
+    [LibraryImport(Library, EntryPoint = "ap_ble_get_verification_step")]
+    private static partial int ReadVerification(MonitorHandle handle, out VerificationStep step);
     [LibraryImport(Library, EntryPoint = "ap_ble_close")]
     private static partial void CloseMonitor(nint handle);
     [LibraryImport(Library, EntryPoint = "ap_ble_save_irk")]
@@ -90,7 +95,11 @@ public sealed partial class NativeBleService : IBleService
             if (result == DeviceUnavailable)
                 throw new InvalidOperationException("Windows stopped Bluetooth scanning. Check Bluetooth and start again.");
             Marshal.ThrowExceptionForHR(result, new IntPtr(-1));
-            return new BleSnapshot(snapshot.Left.Read(), snapshot.Right.Read(), snapshot.Case.Read());
+            Marshal.ThrowExceptionForHR(ReadVerification(handle, out var step), new IntPtr(-1));
+            return new BleSnapshot(snapshot.Left.Read(), snapshot.Right.Read(), snapshot.Case.Read())
+            {
+                Verification = step
+            };
         });
 
         public ValueTask DisposeAsync() => new(Task.Run(handle.Dispose));

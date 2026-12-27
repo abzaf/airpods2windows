@@ -65,6 +65,26 @@ Click the AirPods icon in the Windows notification area to open the window.
 Look under the taskbar chevron if Windows puts it in the overflow. **X** hides
 the window. Right-click the icon for **Open AirPods** or **Quit**.
 
+### Verify AirPods for in-ear playback control
+
+Select the paired AirPods Pro 3 in the desktop app. Put both earbuds in the
+case, close the lid, and click **Verify AirPods**. Follow the prompts to open,
+close, and reopen the case. A successful match applies to the current monitor
+session. If verification fails or the ear readings stop updating, close the
+case and use the button to verify again.
+
+With fresh readings for both earbuds, play audio through the AirPods, remove
+one earbud, and reinsert it within 60 seconds to check pause and resume.
+
+To capture the lid steps and candidate decisions, launch with a log path in
+an existing writable directory. The trace uses candidate numbers in place of
+Bluetooth addresses.
+
+~~~powershell
+$env:AIRPODS_VERIFICATION_LOG = Join-Path (Get-Location).Path 'build/verify-airpods.log'
+& .\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
+~~~
+
 ### Publish and launch from File Explorer
 
 After the native Release build above, publish to a folder you can keep in place.
