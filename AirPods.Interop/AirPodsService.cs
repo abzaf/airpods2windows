@@ -4,6 +4,11 @@ namespace AirPods.Interop;
 
 public sealed record BluetoothDevice(ulong Address, string Name)
 {
+    public string DisplayName => System.Text.RegularExpressions.Regex.Replace(
+        Name, @"\s+(['’])\s*s\b|(['’])\s+s\b", "$1$2s",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    public bool IsAirPods => Name.Contains("AirPods", StringComparison.OrdinalIgnoreCase);
     public string Label => $"{Name} ({Address:X12})";
 }
 

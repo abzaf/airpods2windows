@@ -25,8 +25,13 @@ published yet.
 
 ### Changed
 
-- Compact light 380-DIP desktop design with a paired-device list, a playback-active
-  marker and a single prominent switch action.
+- Browse paired Bluetooth devices in a full-width carousel in light or dark mode.
+  Drag, use the arrow keys, or tap the page dots to browse. Choose **Use this
+  device** to change the switching target.
+- Show estimated AirPods battery levels in color-coded rings with separate left,
+  right, and case readings when available.
+- Group switching and verification in a capsule control bar and center status
+  feedback. Respect Windows animation and transparency settings.
 
 ### Known limitations
 
