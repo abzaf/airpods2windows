@@ -2,201 +2,175 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:AirPods.Desktop"
         xmlns:interop="using:AirPods.Interop"
+        xmlns:glass="using:LiquidGlassAvaloniaUI"
         x:Class="AirPods.Desktop.MainWindow"
         x:DataType="local:AirPodsViewModel"
         Title="AirPods Switcher" Width="380" MinWidth="360" MaxHeight="680"
         SizeToContent="Height" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowSurface}" Foreground="{DynamicResource MainText}"
-        FontFamily="Inter, Segoe UI, sans-serif" FontSize="14">
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
     <Window.Styles>
-        <Style Selector="TextBlock.muted">
+        <Style Selector="TextBlock.caption">
             <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <Style Selector="TextBlock.percent">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="{StaticResource EmphasisWeight}" />
-        </Style>
-        <Style Selector="Button.action">
-            <Setter Property="CornerRadius" Value="{StaticResource ActionRadius}" />
-            <Setter Property="Padding" Value="16,6" />
-            <Setter Property="FontSize" Value="14" />
+        <Style Selector="Button.bar">
+            <Setter Property="CornerRadius" Value="28" />
+            <Setter Property="Padding" Value="12,8" />
             <Setter Property="MinHeight" Value="36" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Button.primary">
-            <Setter Property="Background" Value="{DynamicResource ActionAccent}" />
-            <Setter Property="Foreground" Value="{DynamicResource ActionLabel}" />
             <Setter Property="FontWeight" Value="{StaticResource EmphasisWeight}" />
+        </Style>
+        <Style Selector="Button.capsule">
+            <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+            <Setter Property="FontWeight" Value="{StaticResource EmphasisWeight}" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border x:Name="PrimarySurface" CornerRadius="{TemplateBinding CornerRadius}"
-                            Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="Center" RecognizesAccessKey="True"
-                                          Foreground="{TemplateBinding Foreground}" />
+                    <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="2" BorderBrush="Transparent">
+                        <Panel>
+                            <Border x:Name="Interaction" CornerRadius="{TemplateBinding CornerRadius}" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                              Foreground="{TemplateBinding Foreground}" Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" />
+                        </Panel>
                     </Border>
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="Button.primary:pointerover /template/ Border#PrimarySurface">
-            <Setter Property="Background" Value="{DynamicResource ActionHover}" />
+        <Style Selector="Button.capsule:pointerover /template/ Border#Interaction">
+            <Setter Property="Background" Value="#18FFFFFF" />
         </Style>
-        <Style Selector="Button.primary:pressed /template/ Border#PrimarySurface">
-            <Setter Property="Background" Value="{DynamicResource ActionPressed}" />
+        <Style Selector="Button.capsule:pressed /template/ Border#Interaction">
+            <Setter Property="Background" Value="#22000000" />
         </Style>
-        <Style Selector="Button.primary:focus-visible /template/ Border#PrimarySurface">
+        <Style Selector="Button.capsule:focus-visible /template/ Border#ButtonSurface">
             <Setter Property="BorderBrush" Value="{DynamicResource MainText}" />
         </Style>
-        <Style Selector="Button.primary:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.primary:disabled /template/ Border#PrimarySurface">
-            <Setter Property="Background" Value="{DynamicResource Separator}" />
-        </Style>
-        <Style Selector="Button.quiet">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{DynamicResource MainText}" />
-            <Setter Property="Padding" Value="8,4" />
-            <Setter Property="MinHeight" Value="32" />
-        </Style>
-        <Style Selector="TextBlock.selectedMarker">
-            <Setter Property="IsVisible" Value="False" />
-            <Setter Property="FontWeight" Value="{StaticResource EmphasisWeight}" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="ListBoxItem:selected TextBlock.selectedMarker">
-            <Setter Property="IsVisible" Value="True" />
+        <Style Selector="Button.capsule:disabled">
+            <Setter Property="Opacity" Value="0.55" />
         </Style>
     </Window.Styles>
-    <Window.Resources>
-        <ControlTheme x:Key="DeviceRowTheme" TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="4,6" />
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Grid RowDefinitions="Auto,*">
-                        <Border x:Name="RowDivider" Height="0.5" UseLayoutRounding="False"
-                                Background="{DynamicResource Separator}" IsVisible="False" />
-                        <Border Grid.Row="1" x:Name="RowSurface" CornerRadius="4" BorderThickness="1"
-                                BorderBrush="Transparent" Background="Transparent" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter x:Name="PART_ContentPresenter"
-                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Border>
-                    </Grid>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:nth-child(n+2) /template/ Border#RowDivider">
-                <Setter Property="IsVisible" Value="True" />
-            </Style>
-            <Style Selector="^:pointerover /template/ Border#RowSurface">
-                <Setter Property="Background" Value="{DynamicResource HoverSurface}" />
-            </Style>
-            <Style Selector="^:selected /template/ Border#RowSurface">
-                <Setter Property="Background" Value="{DynamicResource SelectedSurface}" />
-            </Style>
-            <Style Selector="^:focus-visible /template/ Border#RowSurface">
-                <Setter Property="BorderBrush" Value="{DynamicResource MainText}" />
-            </Style>
-        </ControlTheme>
-    </Window.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="20" RowDefinitions="Auto,Auto,Auto" RowSpacing="16">
-            <Grid RowDefinitions="Auto,Auto">
-                <Grid ColumnDefinitions="96,*" ColumnSpacing="12">
-                    <Image Source="avares://AirPods.Desktop/Assets/earbuds-and-case.png"
-                           Height="64" Stretch="Uniform" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                        <TextBlock Text="{Binding DeviceTitle}" FontSize="18" FontWeight="{StaticResource EmphasisWeight}"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding Playback}" Classes="muted" IsVisible="{Binding HasSelection}" />
-                        <TextBlock Text="Simulated device" Classes="muted" IsVisible="{Binding IsMock}" />
-                    </StackPanel>
-                </Grid>
-
-                <Grid Grid.Row="1" Margin="0,16,0,0" ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="{Binding Live.HasMatchedReadings}">
-                    <StackPanel Spacing="4" IsVisible="{Binding Live.HasLeftReading}">
-                        <TextBlock Text="Left earbud" Classes="muted" />
-                        <TextBlock Text="{Binding Live.LeftPercent, StringFormat='~{0}%'}" Classes="percent"
-                                   IsVisible="{Binding Live.HasLeftBattery}" />
-                        <TextBlock Text="{Binding Live.Left}" Classes="muted" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding Live.HasRightReading}">
-                        <TextBlock Text="Right earbud" Classes="muted" />
-                        <TextBlock Text="{Binding Live.RightPercent, StringFormat='~{0}%'}" Classes="percent"
-                                   IsVisible="{Binding Live.HasRightBattery}" />
-                        <TextBlock Text="{Binding Live.Right}" Classes="muted" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Spacing="4" IsVisible="{Binding Live.HasCaseReading}">
-                        <TextBlock Text="Charging case" Classes="muted" />
-                        <TextBlock Text="{Binding Live.CasePercent, StringFormat='~{0}%'}" Classes="percent"
-                                   IsVisible="{Binding Live.HasCaseBattery}" />
-                        <TextBlock Text="{Binding Live.Case}" Classes="muted" />
-                    </StackPanel>
-                </Grid>
+        <StackPanel x:Name="WindowContent" Spacing="8" Margin="0,8,0,16">
+            <Grid Margin="16,0" ColumnDefinitions="*,Auto">
+                <TextBlock Text="AirPods Switcher" FontWeight="{StaticResource EmphasisWeight}" VerticalAlignment="Center" />
+                <glass:GlassIconButton Grid.Column="1" IsSpringInteractive="False"
+                                       AutomationProperties.Name="Refresh paired devices"
+                                       ToolTip.Tip="Refresh paired devices" Content="↻"
+                                       IsEnabled="{Binding CanRefresh}" Click="Reload" />
             </Grid>
+            <Carousel x:Name="DeviceCarousel" Height="300" ClipToBounds="True"
+                      ItemsSource="{Binding Devices}" SelectedIndex="{Binding ViewedIndex, Mode=TwoWay}"
+                      ViewportFraction="1.0" IsVisible="{Binding HasPages}"
+                      IsSwipeEnabled="True" Focusable="True" AutomationProperties.Name="Paired Bluetooth devices">
+                <Carousel.ItemTemplate>
+                    <DataTemplate x:DataType="interop:BluetoothDevice">
+                        <Border Background="{DynamicResource WindowSurface}" CornerRadius="{StaticResource CardRadius}"
+                                Margin="16,0" Padding="8,12" ClipToBounds="True">
+                            <StackPanel Spacing="8">
+                                <Panel Height="100" IsHitTestVisible="False">
+                                    <Border Background="{DynamicResource ArtworkGlow}" IsHitTestVisible="False" />
+                                    <Image Source="/Assets/earbuds-and-case.png" Stretch="Uniform"
+                                           IsVisible="{Binding IsAirPods}" />
+                                    <Path Width="40" Height="52" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource MutedText}" StrokeThickness="2" Data="M 4,5 L 16,17 L 10,23 V 1 L 16,7 L 4,19"
+                                              IsVisible="{Binding !IsAirPods}" />
+                                </Panel>
+                                <TextBlock Text="{Binding DisplayName}" FontSize="20" FontWeight="{StaticResource EmphasisWeight}"
+                                           TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                           MaxLines="2" ToolTip.Tip="{Binding DisplayName}" />
+                                <TextBlock Classes="caption" Text="Not selected" TextAlignment="Center"
+                                           IsVisible="{Binding !#SelectedDetails.IsVisible}" />
+                                <StackPanel x:Name="SelectedDetails" Spacing="8">
+                                    <StackPanel.IsVisible>
+                                        <MultiBinding Converter="{x:Static local:MainWindow.IsSelectedDevice}">
+                                            <Binding />
+                                            <Binding Path="$parent[Window].((local:AirPodsViewModel)DataContext).Selected" />
+                                        </MultiBinding>
+                                    </StackPanel.IsVisible>
+                                    <StackPanel DataContext="{Binding $parent[Window].((local:AirPodsViewModel)DataContext)}"
+                                                x:DataType="local:AirPodsViewModel" Spacing="4">
+                                        <TextBlock Classes="caption" Text="{Binding Playback}" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Playback}" IsVisible="{Binding !IsPlaybackActive}" />
+                                        <TextBlock Classes="caption" Text="✓ Current output" TextAlignment="Center"
+                                                   IsVisible="{Binding IsPlaybackActive}"
+                                                   ToolTip.Tip="The Windows playback endpoint is active. The default output is unverified." />
+                                    </StackPanel>
+                                    <Panel IsVisible="{Binding IsAirPods}">
+                                        <Grid DataContext="{Binding $parent[Window].((local:AirPodsViewModel)DataContext)}"
+                                              x:DataType="local:AirPodsViewModel" ColumnDefinitions="*,*,*" ColumnSpacing="16" Width="248" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                              IsVisible="{Binding Live.HasMatchedReadings}">
+                                            <StackPanel Grid.Column="0" HorizontalAlignment="Center" Spacing="4"
+                                                        IsVisible="{Binding Live.HasLeftBattery}">
+                                                <Grid Width="64" Height="64">
+                                                    <local:BatteryRing Percent="{Binding Live.LeftPercent}" Track="{DynamicResource Separator}" />
+                                                    <TextBlock Text="{Binding Live.LeftPercent, StringFormat='~{0}%'}"
+                                                               FontSize="20" FontWeight="Light" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="Left" FontSize="11" FontWeight="Regular" Foreground="{DynamicResource MutedText}" TextAlignment="Center" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" HorizontalAlignment="Center" Spacing="4"
+                                                        IsVisible="{Binding Live.HasRightBattery}">
+                                                <Grid Width="64" Height="64">
+                                                    <local:BatteryRing Percent="{Binding Live.RightPercent}" Track="{DynamicResource Separator}" />
+                                                    <TextBlock Text="{Binding Live.RightPercent, StringFormat='~{0}%'}"
+                                                               FontSize="20" FontWeight="Light" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="Right" FontSize="11" FontWeight="Regular" Foreground="{DynamicResource MutedText}" TextAlignment="Center" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" HorizontalAlignment="Center" Spacing="4"
+                                                        IsVisible="{Binding Live.HasCaseBattery}">
+                                                <Grid Width="64" Height="64">
+                                                    <local:BatteryRing Percent="{Binding Live.CasePercent}" Track="{DynamicResource Separator}" />
+                                                    <TextBlock Text="{Binding Live.CasePercent, StringFormat='~{0}%'}"
+                                                               FontSize="20" FontWeight="Light" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="Case" FontSize="11" FontWeight="Regular" Foreground="{DynamicResource MutedText}" TextAlignment="Center" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </Carousel.ItemTemplate>
+            </Carousel>
 
-            <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="4">
-                <Grid ColumnDefinitions="*,Auto">
-                    <Label Content="Paired devices" Target="{Binding #DevicePicker}" Padding="0"
-                           FontWeight="{StaticResource EmphasisWeight}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Classes="action quiet" Content="Refresh"
-                            IsEnabled="{Binding CanRefresh}" Click="Reload" />
-                </Grid>
-                <StackPanel Grid.Row="1" Spacing="4" IsVisible="{Binding Live.CanVerify}">
-                    <Button Classes="action quiet" Content="Verify AirPods" Click="Verify" />
-                    <TextBlock Classes="muted" Text="{Binding Live.VerificationStatus}" TextWrapping="Wrap" />
-                </StackPanel>
-                <ListBox Grid.Row="2" x:Name="DevicePicker" ItemsSource="{Binding Devices}"
-                         SelectedItem="{Binding Selected, Mode=TwoWay}"
-                         IsEnabled="{Binding CanRefresh}" Background="Transparent" BorderThickness="0" Padding="0"
-                         MaxHeight="180" ItemContainerTheme="{StaticResource DeviceRowTheme}"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Paired Bluetooth devices">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="interop:BluetoothDevice">
-                            <Grid ColumnDefinitions="20,*" ColumnSpacing="8">
-                                <PathIcon Width="16" Height="16" Foreground="{DynamicResource DecorativeText}"
-                                          VerticalAlignment="Center"
-                                          Data="M 2,11 A 8,8 0 0 1 18,11 V 16 A 2,2 0 0 1 16,18 H 14 V 11 H 16 V 10 A 6,6 0 0 0 4,10 V 11 H 6 V 18 H 4 A 2,2 0 0 1 2,16 Z" />
-                                <Grid Grid.Column="1" RowDefinitions="Auto,Auto" RowSpacing="4">
-                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <TextBlock Text="{Binding Address, StringFormat='{}{0:X12}'}" Classes="muted" />
-                                        <TextBlock Grid.Column="1" Classes="selectedMarker"
-                                                   Text="{ReflectionBinding DataContext.SelectedMarker, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                   ToolTip.Tip="Current output means the Windows playback endpoint is active; the default audio output is not verified." />
-                                    </Grid>
-                                </Grid>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-
-            <StackPanel Grid.Row="2" Spacing="8">
-                <Button Classes="action primary" Content="{Binding SwitchLabel}" IsEnabled="{Binding CanSwitch}"
-                        Click="Switch" ToolTip.Tip="To switch to iPhone, release from Windows, then select AirPods on your iPhone." />
-                <Button Classes="action quiet" Content="Release from Windows" IsEnabled="{Binding CanRelease}"
-                        IsVisible="{Binding ShowSecondaryRelease}" Click="Release" />
-                <TextBlock Text="{Binding Feedback}" Classes="muted" IsVisible="{Binding HasFeedback}" />
+            <StackPanel Margin="16,0" MinHeight="36" Spacing="4" AutomationProperties.LiveSetting="Polite">
+                <TextBlock Classes="caption" Text="{Binding Feedback}" TextAlignment="Center" />
+                <TextBlock Classes="caption" Text="{Binding Live.VerificationStatus}" TextAlignment="Center" IsVisible="{Binding IsViewingSelected}" />
             </StackPanel>
-        </Grid>
+
+            <glass:GlassPageControl x:Name="PageDots" HorizontalAlignment="Center" IsVisible="{Binding HasNeighbors}"
+                                    PageCount="{Binding Devices.Length}" CurrentPage="{Binding ViewedIndex, Mode=TwoWay}"
+                                    AutomationProperties.Name="Device page" />
+
+            <Panel x:Name="ControlBar" Margin="16,0" Height="64" IsVisible="{Binding HasPages}">
+                <glass:LiquidGlassSurface x:Name="ControlGlass" IsHitTestVisible="False"
+                                          Preset="{DynamicResource ControlPreset}" Tint="{DynamicResource GlassTint}"
+                                          BlurRadius="{DynamicResource ControlBlur}" CornerRadius="{StaticResource ControlRadius}" />
+                <Border x:Name="SolidControls" Background="{DynamicResource PageSurface}" CornerRadius="{StaticResource ControlRadius}" IsVisible="False" />
+                <Grid x:Name="ControlButtons" ColumnDefinitions="0,*" Margin="8" ColumnSpacing="8">
+                    <Button Classes="capsule" Background="{DynamicResource SecondaryButton}" Foreground="{DynamicResource MainText}" Content="Verify" Click="Verify" IsEnabled="{Binding CanRefresh}"
+                            x:Name="VerifyButton"
+                            AutomationProperties.Name="Verify AirPods">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="Live.CanVerify" />
+                                <Binding Path="IsViewingSelected" />
+                            </MultiBinding>
+                        </Button.IsVisible>
+                    </Button>
+                    <Button x:Name="PrimaryButton" Grid.Column="1" Classes="capsule" Content="{Binding PrimaryLabel}"
+                            Background="{DynamicResource PrimaryButtonFill}" Foreground="White"
+                            IsEnabled="{Binding CanRunPrimary}" Click="Switch" />
+                </Grid>
+            </Panel>
+            <Button x:Name="ReleaseButton" Classes="bar" HorizontalAlignment="Center" Content="Release from Windows"
+                    IsEnabled="{Binding CanRelease}" IsVisible="{Binding ShowViewedRelease}" Click="Release" />
+        </StackPanel>
     </ScrollViewer>
 </Window>

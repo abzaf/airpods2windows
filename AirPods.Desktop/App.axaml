@@ -1,7 +1,8 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:glass="using:LiquidGlassAvaloniaUI"
              xmlns:themes="using:Avalonia.Themes.Fluent2"
-             x:Class="AirPods.Desktop.App" RequestedThemeVariant="Light">
+             x:Class="AirPods.Desktop.App" RequestedThemeVariant="Default">
     <TrayIcon.Icons>
         <TrayIcons>
             <TrayIcon Icon="/Assets/airpods.ico" ToolTipText="AirPods Switcher" Clicked="OpenAirPods">
@@ -16,19 +17,44 @@
     </TrayIcon.Icons>
     <Application.Resources>
         <ResourceDictionary>
-            <SolidColorBrush x:Key="WindowSurface">#F5F5F7</SolidColorBrush>
-            <SolidColorBrush x:Key="MainText">#1D1D1F</SolidColorBrush>
-            <SolidColorBrush x:Key="MutedText">#616168</SolidColorBrush>
-            <SolidColorBrush x:Key="DecorativeText">#86868B</SolidColorBrush>
-            <SolidColorBrush x:Key="Separator">#D2D2D7</SolidColorBrush>
-            <SolidColorBrush x:Key="SelectedSurface">#EDEDF0</SolidColorBrush>
-            <SolidColorBrush x:Key="HoverSurface">#EFEFF2</SolidColorBrush>
-            <SolidColorBrush x:Key="ActionAccent">#007AFF</SolidColorBrush>
-            <SolidColorBrush x:Key="ActionHover">#006DE5</SolidColorBrush>
-            <SolidColorBrush x:Key="ActionPressed">#005FC7</SolidColorBrush>
-            <SolidColorBrush x:Key="ActionLabel">#FFFFFF</SolidColorBrush>
-            <CornerRadius x:Key="ActionRadius">10</CornerRadius>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WindowSurface">#F5F5F7</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageSurface">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="MainText">#1D1D1F</SolidColorBrush>
+                    <SolidColorBrush x:Key="MutedText">#616168</SolidColorBrush>
+                    <SolidColorBrush x:Key="Separator">#D2D2D7</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryButtonFill">#007AFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="SecondaryButton">#17000000</SolidColorBrush>
+                    <RadialGradientBrush x:Key="ArtworkGlow" RadiusX="48%" RadiusY="58%">
+                        <GradientStop Offset="0" Color="#FFFDFDFF" />
+                        <GradientStop Offset="1" Color="#00FDFDFF" />
+                    </RadialGradientBrush>
+                    <Color x:Key="GlassTint">#18FFFFFF</Color>
+                    <glass:LiquidGlassPreset x:Key="ControlPreset">Regular</glass:LiquidGlassPreset>
+                    <x:Double x:Key="ControlBlur">10</x:Double>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WindowSurface">#1C1C1E</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageSurface">#2C2C2E</SolidColorBrush>
+                    <SolidColorBrush x:Key="MainText">#F5F5F7</SolidColorBrush>
+                    <SolidColorBrush x:Key="MutedText">#AEAEB2</SolidColorBrush>
+                    <SolidColorBrush x:Key="Separator">#38383A</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryButtonFill">#0A84FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="SecondaryButton">#38FFFFFF</SolidColorBrush>
+                    <RadialGradientBrush x:Key="ArtworkGlow" RadiusX="48%" RadiusY="58%">
+                        <GradientStop Offset="0" Color="#48485872" />
+                        <GradientStop Offset="1" Color="#00485872" />
+                    </RadialGradientBrush>
+                    <Color x:Key="GlassTint">#6010141C</Color>
+                    <glass:LiquidGlassPreset x:Key="ControlPreset">Dark</glass:LiquidGlassPreset>
+                    <x:Double x:Key="ControlBlur">18</x:Double>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <CornerRadius x:Key="CardRadius">24</CornerRadius>
+            <CornerRadius x:Key="ControlRadius">28</CornerRadius>
             <FontWeight x:Key="EmphasisWeight">SemiBold</FontWeight>
+
         </ResourceDictionary>
     </Application.Resources>
     <Application.Styles>
