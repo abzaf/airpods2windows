@@ -16,6 +16,7 @@
 #include <winrt/Windows.Devices.Enumeration.h>
 #include <winrt/Windows.Media.Control.h>
 #include "device-identity.h"
+#include "media-playback.h"
 #include <algorithm>
 #include <chrono>
 #include <memory>
@@ -253,6 +254,15 @@ void releaseAudio(uint64_t address, Clock::time_point deadline) {
     }
 }
 } // namespace
+
+bool airpods::hasActivePlayback(uint64_t address, Clock::time_point deadline) {
+    const auto device = pairedBluetoothDevice(address, deadline);
+    if (device.ConnectionStatus() != winrt::Windows::Devices::Bluetooth::BluetoothConnectionStatus::Connected)
+        return false;
+    const auto target = associationContainer(device.DeviceId(), deadline);
+    const auto audio = enumerator();
+    return active(endpoints(audio.Get(), target));
+}
 
 uint32_t ap_get_api_version() { return 1; }
 

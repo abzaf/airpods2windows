@@ -16,6 +16,31 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
     private bool closed;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public bool CanVerify => service is NativeBleService && address.HasValue && !closed;
+    public string VerificationStatus => !CanVerify ? "" : snapshot.Verification switch
+    {
+        VerificationStep.Open => "Open the lid and wait for the close prompt.",
+        VerificationStep.Close => "Close the lid and wait for the reopen prompt.",
+        VerificationStep.Reopen => "Reopen the lid and wait for verification.",
+        VerificationStep.Matched when !HasLeftEar || !HasRightEar => "Verified. Waiting for fresh ear readings.",
+        VerificationStep.Matched => "AirPods verified for this session.",
+        VerificationStep.TimedOut => "No matching report arrived for the last lid step. Close the lid and retry.",
+        VerificationStep.Unavailable => "Bluetooth monitoring stopped. Close the lid and retry.",
+        VerificationStep.Ambiguous => "The lid sequence did not verify a unique pair. Close the lid and retry.",
+        _ => "Put both AirPods in the case and close the lid before verifying."
+    };
+
+    private bool HasLeftEar => snapshot.Left.InEar.HasValue;
+    private bool HasRightEar => snapshot.Right.InEar.HasValue;
+
+    public Task VerifyAsync()
+    {
+        if (!CanVerify) return Task.CompletedTask;
+        Show(BleSnapshot.Empty with { Verification = VerificationStep.Open });
+        transition = ChangeMonitorAsync(transition, address, ++revision);
+        return transition;
+    }
+
     public bool HasMatchedReadings => HasLeftReading || HasRightReading || HasCaseReading;
     public bool HasLeftReading => HasLeftBattery || Left.Length > 0;
     public bool HasRightReading => HasRightBattery || Right.Length > 0;
@@ -35,6 +60,8 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
         if (address == selected || (closed && selected is not null)) return;
         address = selected;
         Restart();
+        Changed(nameof(CanVerify));
+        Changed(nameof(VerificationStatus));
     }
 
     private void Restart()
@@ -42,7 +69,7 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
         if (closed && address is not null) return;
         retryAt = 0;
         Show(BleSnapshot.Empty);
-        transition = ChangeMonitorAsync(transition, address, ++revision);
+        transition = ChangeMonitorAsync(transition, service is NativeBleService ? null : address, ++revision);
     }
 
     public Task UpdateAsync()
@@ -50,7 +77,7 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
         if (closed || address is not ulong selected || !transition.IsCompleted) return Task.CompletedTask;
         if (monitor is not { } current)
         {
-            if (Environment.TickCount64 < retryAt) return Task.CompletedTask;
+            if (CanVerify || Environment.TickCount64 < retryAt) return Task.CompletedTask;
             transition = ChangeMonitorAsync(transition, selected, ++revision);
             return transition;
         }
@@ -110,7 +137,7 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
 
     private void MarkUnavailable()
     {
-        Show(BleSnapshot.Empty);
+        Show(BleSnapshot.Empty with { Verification = CanVerify ? VerificationStep.Unavailable : null });
         retryAt = Environment.TickCount64 + 5000;
     }
 
@@ -119,6 +146,7 @@ public sealed class LiveStatusViewModel(IBleService service) : INotifyPropertyCh
         if (snapshot == value) return;
         snapshot = value;
         Changed(nameof(HasMatchedReadings));
+        Changed(nameof(VerificationStatus));
         Changed(nameof(HasLeftReading));
         Changed(nameof(HasRightReading));
         Changed(nameof(HasCaseReading));

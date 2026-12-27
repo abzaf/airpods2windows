@@ -1,3 +1,4 @@
+using System.Reflection;
 using AirPods.Desktop;
 using AirPods.Interop;
 using Avalonia;
@@ -27,6 +28,9 @@ async Task Run()
     var vm = new AirPodsViewModel(service, true);
     var window = new MainWindow { DataContext = vm };
     window.Show();
+    var version = typeof(MainWindow).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    Require(window.Title == $"AirPods Switcher {version}", "Window title identifies the application version");
     await WaitFor(() => vm.CanConnect);
     await WaitFor(() => vm.Live.HasMatchedReadings);
     var picker = window.FindControl<ListBox>("DevicePicker")!;

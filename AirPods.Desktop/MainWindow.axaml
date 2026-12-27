@@ -153,14 +153,18 @@
                 </Grid>
             </Grid>
 
-            <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="4">
+            <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="4">
                 <Grid ColumnDefinitions="*,Auto">
                     <Label Content="Paired devices" Target="{Binding #DevicePicker}" Padding="0"
                            FontWeight="{StaticResource EmphasisWeight}" VerticalAlignment="Center" />
                     <Button Grid.Column="1" Classes="action quiet" Content="Refresh"
                             IsEnabled="{Binding CanRefresh}" Click="Reload" />
                 </Grid>
-                <ListBox Grid.Row="1" x:Name="DevicePicker" ItemsSource="{Binding Devices}"
+                <StackPanel Grid.Row="1" Spacing="4" IsVisible="{Binding Live.CanVerify}">
+                    <Button Classes="action quiet" Content="Verify AirPods" Click="Verify" />
+                    <TextBlock Classes="muted" Text="{Binding Live.VerificationStatus}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ListBox Grid.Row="2" x:Name="DevicePicker" ItemsSource="{Binding Devices}"
                          SelectedItem="{Binding Selected, Mode=TwoWay}"
                          IsEnabled="{Binding CanRefresh}" Background="Transparent" BorderThickness="0" Padding="0"
                          MaxHeight="180" ItemContainerTheme="{StaticResource DeviceRowTheme}"

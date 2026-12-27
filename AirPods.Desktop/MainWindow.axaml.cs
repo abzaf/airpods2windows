@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -16,6 +17,10 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var version = typeof(MainWindow).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrEmpty(version))
+            Title = $"AirPods Switcher {version.Split('+')[0]}";
         timer.Tick += (_, _) =>
         {
             if (poll.IsCompleted && !quitting)
@@ -51,6 +56,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void Verify(object? sender, RoutedEventArgs args) => RunAction(ViewModel.Live.VerifyAsync);
     private void Reload(object? sender, RoutedEventArgs args) => RunAction(ViewModel.RefreshAsync);
     private void Switch(object? sender, RoutedEventArgs args)
     {

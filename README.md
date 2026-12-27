@@ -3,6 +3,41 @@
 A Windows 11 desktop app for switching AirPods playback between a PC and an
 iPhone. Pair the AirPods with both devices first.
 
+## Update an existing installation
+
+Run from the local repository in native Windows PowerShell. Quit the existing
+app from its notification-area menu first (X hides it).
+
+~~~powershell
+git switch main
+git pull --ff-only origin main
+.\update.ps1 -CreateShortcut
+~~~
+
+After the first update, use `.\update.ps1` to fetch and fast-forward `main`,
+build and test the native and managed components, publish the validated app to
+`build/publish/win-x64`, and launch it. The desktop shortcut points to that
+stable directory. The updater refuses dirty checkouts or a running switcher,
+never force-resets Git, and retains the previous installation as a
+`win-x64.previous-*` directory. Delete obsolete backups manually when no longer needed.
+`-CreateShortcut` is optional; it will not overwrite a shortcut pointing elsewhere.
+
+| Option | Purpose |
+| --- | --- |
+| `-Local` | Build the current clean checkout without fetching or switching branches. Useful for PR testing. |
+| `-Mock` | Skip the C++ build and publish simulated UI to the separate `build/publish/mock-win-x64` folder. |
+| `-NoLaunch` | Build and validate without starting the app. |
+| `-Tray` | Start in the notification area rather than opening the window. |
+| `-CreateShortcut` | Create a Windows desktop shortcut to the corresponding publish directory. |
+
+The updater requires .NET 11, Git and (for real Bluetooth) Visual Studio C++
+Build Tools. It supports the Visual Studio 2026 and 2027 generators; if an
+existing CMake cache uses a different generator, configure a fresh native
+build directory before retrying. The full commit and version are recorded in
+`build-info.json` next to the executable.
+
+See [release workflow](docs/releases.md) for versioning and release preparation.
+
 ## Build and run
 
 Use Windows PowerShell from the repository root. Install .NET 11 and Visual
@@ -29,6 +64,26 @@ has been built. To try the interface with simulated hardware, run:
 Click the AirPods icon in the Windows notification area to open the window.
 Look under the taskbar chevron if Windows puts it in the overflow. **X** hides
 the window. Right-click the icon for **Open AirPods** or **Quit**.
+
+### Verify AirPods for in-ear playback control
+
+Select the paired AirPods Pro 3 in the desktop app. Put both earbuds in the
+case, close the lid, and click **Verify AirPods**. Follow the prompts to open,
+close, and reopen the case. A successful match applies to the current monitor
+session. If verification fails or the ear readings stop updating, close the
+case and use the button to verify again.
+
+With fresh readings for both earbuds, play audio through the AirPods, remove
+one earbud, and reinsert it within 60 seconds to check pause and resume.
+
+To capture the lid steps and candidate decisions, launch with a log path in
+an existing writable directory. The trace uses candidate numbers in place of
+Bluetooth addresses.
+
+~~~powershell
+$env:AIRPODS_VERIFICATION_LOG = Join-Path (Get-Location).Path 'build/verify-airpods.log'
+& .\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
+~~~
 
 ### Publish and launch from File Explorer
 
@@ -78,6 +133,14 @@ saved for that pair from an earlier version.
 Battery and in-ear status appear automatically when the app receives matching
 readings. The app hides missing readings and readings older than 15 seconds.
 Changing devices clears the previous pair's readings.
+
+While the selected AirPods' Windows playback endpoint is active, two accepted
+advertisements showing a drop from both earbuds in ask Windows to pause its
+current media session. Two reports showing both earbuds in again can resume
+the same session within 60 seconds of a successful automatic pause. Playback
+or session changes reported by Windows cancel automatic resume. Missing or
+stale ear readings clear a pending confirmation. Both actions require a
+player that supports Windows media controls and leave Bluetooth connected.
 
 See [pairing notes](docs/blockers/pairing-notes.md) for the retrieval options
 and hardware blockers.

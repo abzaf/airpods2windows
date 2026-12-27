@@ -1,0 +1,34 @@
+name: Windows build and tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Test updater helpers
+        shell: pwsh
+        run: ./tests/update/UpdateHelpers.Tests.ps1
+      - name: Build, test and publish x64
+        shell: pwsh
+        run: ./update.ps1 -Local -NoLaunch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirPods2Windows-win-x64-${{ github.sha }}
+          path: build/publish/win-x64/
+          if-no-files-found: error
