@@ -157,4 +157,4 @@ It themes the whole app Apple-style and has its own Liquid Glass. The cost: move
 - `PageTransition` must be non-null or pages jump with no animation. Use `SlideInEasing` and `SlideOutEasing` with `QuadraticEaseOut` for the full-width page transition.
 - `IsSwipeEnabled` covers touch and pen. Enable mouse input on the built-in swipe recognizer. Support Left/Right arrow keys and check touchpad behavior by hand.
 
-See [design reference credits](refs/REFERENCE.md).
+See [screenshots of the desktop app](refs/REFERENCE.md).

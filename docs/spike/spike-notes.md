@@ -36,11 +36,11 @@ iPhone reclamation are pending.
 
 ## Earlier switching experiments
 
-See the [historical results](experiment-history.md#results) for contributor
+See the [historical results](../history/experiment-history.md#results) for contributor
 reconnect results, timing diagnostics, and endpoint inspection. The archive
-also records the [HFP-first experiment](experiment-history.md#hfp-first-experiment)
-and the [original setup and run procedure](experiment-history.md#historical-planning-and-reference-material).
-Use the [hardware acceptance checks](spikePRD.md#acceptance-checks-run-by-hand-passfail)
+also records the [HFP-first experiment](../history/experiment-history.md#hfp-first-experiment)
+and the [original setup and run procedure](../history/experiment-history.md#historical-planning-and-reference-material).
+Use the [hardware acceptance checks](../hardware-validation.md#switching-acceptance-checks)
 for current switching validation.
 
 ## Windows media pause and Bluetooth release

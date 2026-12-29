@@ -1,5 +1,7 @@
 # Notification-area implementation checklist
 
+> Archived implementation record. Use the [hardware validation guide](../hardware-validation.md) for current checks.
+
 ## 1. Open and quit the app from the tray
 
 **Files** `src/AirPods.Desktop/App.axaml`, `src/AirPods.Desktop/App.axaml.cs`, `src/AirPods.Desktop/MainWindow.axaml.cs`, `src/AirPods.Desktop/AirPods.Desktop.csproj`, and the icon under `src/AirPods.Desktop/Assets/`.
@@ -8,7 +10,7 @@
 - [x] Close with **X**, then reopen several times. The window hides, the tray stays available, and selection and live updates survive without creating another timer or watcher.
 - [x] Quit from the visible and hidden windows. A separate mock check held a switch and a poll in flight, verified repeated Quit stopped polling, and confirmed the process waited for both tasks before exiting.
 
-**Verification** Build the desktop project using the [README](../README.md#build-and-run) and run these checks on Windows 11 with `--mock`.
+**Verification** Build the desktop project using the [README](../../README.md#build-and-run) and run these checks on Windows 11 with `--mock`.
 
 ## 2. Start in the tray
 
@@ -37,13 +39,13 @@
 
 ## 4. Verify switching on hardware
 
-**Depends on** task 3. **Files** `docs/spike/spike-notes.md`.
+**Depends on** task 3. **Files** [spike notes](../spike/spike-notes.md).
 
 - [ ] Launch from the published shortcut, open from the tray, and run three pull-and-release cycles with AirPods Pro 3 and an iPhone. Check the five-second pull target, actual audible laptop playback, and iPhone reclamation. Hide and reopen between cycles.
 - [ ] Check in-case failure, out-of-range behavior, and pulling while the iPhone is actively playing.
 - [ ] Record timings, hardware context, audible routing, failures, and open questions in the spike notes. Identify which results came from mock checks and which came from hardware.
 
-**Verification** Use the [spike acceptance checks](../docs/spike/spikePRD.md#acceptance-checks-run-by-hand-passfail), run the existing native CTest suite using the README, and run `git diff --check`.
+**Verification** Use the [spike acceptance checks](../hardware-validation.md#switching-acceptance-checks), run the existing native CTest suite using the README, and run `git diff --check`.
 
 ### Checkpoint
 
