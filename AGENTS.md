@@ -5,11 +5,11 @@
 This repository contains a Windows 11 app for switching AirPods Pro 3 audio
 between Windows and an iPhone.
 
-- `AirPods.Desktop/`: Avalonia window, view models, and assets.
+- `src/AirPods.Desktop/`: Avalonia window, view models, and assets.
 - `design/README.md`: UI design specification; follow it for desktop UI changes.
 - `design/refs/`: design-only references; do not package these in the app.
-- `AirPods.Interop/`: C# wrappers and mock services.
-- `AirPods.Native/`: C++ Bluetooth and audio DLL.
+- `src/AirPods.Interop/`: C# wrappers and mock services.
+- `src/AirPods.Native/`: C++ Bluetooth and audio DLL.
 - `tests/native/`: native tests registered with CTest.
 - `tools/diagnostics/` and `tools/legacy/`: standalone diagnostics and the Win32 prototype.
 - `docs/spike/spikePRD.md`: scope, hardware constraints, acceptance checks, and the exploratory plan. Read it before contributing.
@@ -28,7 +28,7 @@ user explicitly asks. Proposed ideas in it do not authorize implementation.
 
 Use the CMake, .NET, and CTest commands in `README.md`. The root
 `build/` directory holds local output and diagnostics. The desktop executable
-is under `AirPods.Desktop/bin/Release/net11.0/`.
+is under `src/AirPods.Desktop/bin/Release/net11.0/`.
 
 Useful repository checks:
 

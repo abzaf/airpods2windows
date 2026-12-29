@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../AirPods.Desktop/AirPods.Desktop.csproj" />
+    <ProjectReference Include="../../src/AirPods.Desktop/AirPods.Desktop.csproj" />
     <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
   </ItemGroup>
 </Project>
