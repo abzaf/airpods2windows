@@ -48,7 +48,7 @@ Don't bundle Apple's SF Pro font in a Windows app. Its license is for Apple plat
 **Primary: `LiquidGlassAvaloniaUI` 1.2.0** (MIT)
 
 ```powershell
-dotnet add AirPods.Desktop/AirPods.Desktop.csproj package LiquidGlassAvaloniaUI --version 1.2.0
+dotnet add src/AirPods.Desktop/AirPods.Desktop.csproj package LiquidGlassAvaloniaUI --version 1.2.0
 ```
 
 - Needs Avalonia 12.2.1+ with the Skia renderer. Matches your app.

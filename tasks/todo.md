@@ -2,7 +2,7 @@
 
 ## 1. Open and quit the app from the tray
 
-**Files** `AirPods.Desktop/App.axaml`, `AirPods.Desktop/App.axaml.cs`, `AirPods.Desktop/MainWindow.axaml.cs`, `AirPods.Desktop/AirPods.Desktop.csproj`, and the icon under `AirPods.Desktop/Assets/`.
+**Files** `src/AirPods.Desktop/App.axaml`, `src/AirPods.Desktop/App.axaml.cs`, `src/AirPods.Desktop/MainWindow.axaml.cs`, `src/AirPods.Desktop/AirPods.Desktop.csproj`, and the icon under `src/AirPods.Desktop/Assets/`.
 
 - [x] Launch normally. The existing window and one tray icon appear. Left-click and **Open AirPods** both show and activate the same window, including when it is minimized.
 - [x] Close with **X**, then reopen several times. The window hides, the tray stays available, and selection and live updates survive without creating another timer or watcher.
@@ -12,7 +12,7 @@
 
 ## 2. Start in the tray
 
-**Depends on** task 1. **Files** `AirPods.Desktop/App.axaml.cs` and the desktop entry point if needed.
+**Depends on** task 1. **Files** `src/AirPods.Desktop/App.axaml.cs` and the desktop entry point if needed.
 
 - [x] Launch with `--tray --mock`. The icon appears and the main window stays hidden until opened from the tray.
 - [x] Open, hide, and reopen the window. The first open loads devices and starts monitoring once. Quit also works before the first open.

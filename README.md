@@ -50,15 +50,15 @@ $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Componen
 $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
 & $cmake -S . -B build/native -G 'Visual Studio 18 2026' -A x64
 & $cmake --build build/native --config Release
-dotnet build AirPods.Desktop/AirPods.Desktop.csproj -c Release
-& .\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
+dotnet build src/AirPods.Desktop/AirPods.Desktop.csproj -c Release
+& .\src\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
 ~~~
 
 The managed build copies the native DLL alongside the application when the DLL
 has been built. To try the interface with simulated hardware, run:
 
 ~~~powershell
-& .\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe --mock
+& .\src\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe --mock
 ~~~
 
 Click the AirPods icon in the Windows notification area to open the window.
@@ -82,7 +82,7 @@ Bluetooth addresses.
 
 ~~~powershell
 $env:AIRPODS_VERIFICATION_LOG = Join-Path (Get-Location).Path 'build/verify-airpods.log'
-& .\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
+& .\src\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
 ~~~
 
 ### Publish and launch from File Explorer
@@ -91,7 +91,7 @@ After the native Release build above, publish to a folder you can keep in place.
 This framework-dependent build requires the .NET 11 x64 Runtime.
 
 ~~~powershell
-dotnet publish AirPods.Desktop/AirPods.Desktop.csproj -c Release -r win-x64 --self-contained false -o build/publish/win-x64
+dotnet publish src/AirPods.Desktop/AirPods.Desktop.csproj -c Release -r win-x64 --self-contained false -o build/publish/win-x64
 Get-Item build/publish/win-x64/AirPods.Desktop.exe, build/publish/win-x64/AirPodsNative.dll
 ~~~
 
@@ -171,15 +171,15 @@ the design-only references.
 
 ## Components
 
-- **AirPods.Native** builds the x64 DLL. It maps a paired Bluetooth address to
+- [AirPods.Native](src/AirPods.Native) builds the x64 DLL. It maps a paired Bluetooth address to
   its Windows audio endpoints and checks playback state. Reconnect requests
   capture before playback and waits only for playback activation. Release
   asks active audio endpoints to disconnect, then verifies that the selected
   device's Bluetooth link is down. Timeouts limit asynchronous lookups and
   polling. A synchronous driver call can take longer.
-- **AirPods.Interop** wraps the native C exports, owns the BLE watcher handle,
+- [AirPods.Interop](src/AirPods.Interop) wraps the native C exports, owns the BLE watcher handle,
   and provides simulated devices and BLE readings for UI testing.
-- **AirPods.Desktop** is the Avalonia 12 window. It checks selected-device state
+- [AirPods.Desktop](src/AirPods.Desktop) is the Avalonia 12 window. It checks selected-device state
   every two seconds when the window is open and no switch is running.
 - [tools/diagnostics](tools/diagnostics) contains the standalone BLE diagnostics
   source. It shares its decoder with the DLL and builds to

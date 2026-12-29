@@ -139,7 +139,7 @@ try {
     $destination = Join-Path $publishRoot $folder
     New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
     $stage = Join-Path $publishRoot "$folder.staging-$([guid]::NewGuid().ToString('N'))"
-    $publishArgs = @('publish', 'AirPods.Desktop/AirPods.Desktop.csproj', '-c', 'Release',
+    $publishArgs = @('publish', 'src/AirPods.Desktop/AirPods.Desktop.csproj', '-c', 'Release',
         '-r', 'win-x64', '--self-contained', 'false', '-o', $stage, "-p:SourceRevisionId=$commit")
     if ($Mock) {
         # Do not accidentally package a stale native DLL with a mock build.
