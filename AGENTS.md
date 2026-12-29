@@ -12,10 +12,10 @@ between Windows and an iPhone.
 - `src/AirPods.Native/`: C++ Bluetooth and audio DLL.
 - `tests/native/`: native tests registered with CTest.
 - `tools/diagnostics/` and `tools/legacy/`: standalone diagnostics and the Win32 prototype.
-- `docs/spike/spikePRD.md`: scope, hardware constraints, acceptance checks, and the exploratory plan. Read it before contributing.
-- `docs/spike/spike-notes.md`: hardware results and language decision.
+- `docs/hardware-validation.md`: current hardware acceptance checks. Read it before contributing.
+- `docs/spike/spike-notes.md`: hardware results and open validation questions.
 - `changelog.md`: user-facing release changelog, with an `Unreleased` section.
-- `docs/spike/experiment-history.md`: preserved pre-versioning experiment record.
+- `docs/history/experiment-history.md`: preserved pre-versioning experiment record.
 - `Directory.Build.props`: central application version.
 - `update.ps1`: Windows development updater and standard publish location.
 - `docs/releases.md`: release preparation and tagging checklist.
@@ -37,7 +37,7 @@ Useful repository checks:
 - `git diff`: inspect tracked edits before committing; review new files separately.
 
 Keep the build and run commands in `README.md` current. Hardware validation
-requires the Windows 11 laptop, AirPods, and iPhone described in the spike plan.
+requires the Windows 11 laptop, AirPods, and iPhone listed in the hardware acceptance checks.
 
 ## Coding Style & Naming Conventions
 
@@ -50,7 +50,9 @@ advertisements.
 
 ## Testing Guidelines
 
-Use the manual pass/fail acceptance checks in `docs/spike/spikePRD.md`: pull to the laptop within five seconds, verify audio routing, release to the iPhone, report in-case failure, and complete three consecutive switching cycles. Also record out-of-range and active-iPhone-playback behavior.
+Use `docs/hardware-validation.md` for manual pass/fail checks. Record switching
+latency, audible routing, iPhone reclamation, in-case and out-of-range failures,
+and active-iPhone-playback behavior.
 
 Record timings, errors, hardware context, and unresolved questions in
 `docs/spike/spike-notes.md`.
@@ -109,10 +111,8 @@ Pull requests should explain the purpose, scope, validation performed, and remai
   limitations where relevant.
 - Each feature or fix PR adds a concise user-facing entry under `Unreleased`.
   Documentation-only or internal changes need an entry only if relevant to users.
-- Before converting the existing changelog, preserve its complete historical
-  experiment evidence in `docs/spike/experiment-history.md`; update links and keep
-  `docs/spike/spike-notes.md` as the current technical/hardware validation record.
-  Do not lose detailed test evidence or treat old observations as current behavior.
+- Preserve pre-versioning experiment evidence in `docs/history/experiment-history.md`.
+  Record current technical and hardware validation in `docs/spike/spike-notes.md`.
 - At release preparation, move the appropriate `Unreleased` entries into the new
   version section, date the release, and retain a fresh `Unreleased` section.
 
@@ -144,4 +144,5 @@ Pull requests should explain the purpose, scope, validation performed, and remai
 
 ## Agent Instructions
 
-During the spike, agents may write the program and must explain the APIs and the program as well. Contributors should be able to explain every line, as required by `docs/spike/spikePRD.md`.
+Agents may write code and must explain the APIs and implementation. The original
+learning requirement is recorded in `docs/history/spikePRD.md`.

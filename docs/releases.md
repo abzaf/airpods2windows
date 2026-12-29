@@ -26,7 +26,7 @@ toolchain is unavailable.
 - Move relevant Unreleased items to a dated version heading in
   `changelog.md`; leave a fresh Unreleased heading.
 - Verify native build, CTest, managed smoke checks and the hardware acceptance
-  checks in [spikePRD.md](spike/spikePRD.md). For a prerelease, document any
+  checks in [hardware validation](hardware-validation.md). For a prerelease, document any
   explicitly accepted outstanding hardware checks.
 - Merge the reviewed release PR. Verify that the selected commit is on `main`
   and its version matches the intended release tag.

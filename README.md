@@ -1,51 +1,75 @@
 # AirPods2Windows
 
-A Windows 11 desktop app for switching AirPods playback between a PC and an
-iPhone. Pair the AirPods with both devices first.
+Switch AirPods audio between a Windows 11 PC and an iPhone. Connect or release
+paired devices and see estimated battery and in-ear status when the app
+matches AirPods Pro 3 advertisements.
 
-## Update an existing installation
+![AirPods2Windows in light mode with simulated battery readings](design/refs/switcher-light.png)
 
-Run from the local repository in native Windows PowerShell. Quit the existing
-app from its notification-area menu first (X hides it).
+## Install from source
+
+Pair your AirPods with Windows and your iPhone. On Windows, install Git,
+the .NET 11 SDK, and Visual Studio 2026 or 2027 Build Tools with **Desktop
+development with C++**, a Windows SDK with C++/WinRT headers, and CMake tools.
+
+Run in Windows PowerShell:
 
 ~~~powershell
-git switch main
-git pull --ff-only origin main
+git clone https://github.com/abzaf/airpods2windows.git
+cd airpods2windows
 .\update.ps1 -CreateShortcut
 ~~~
 
-After the first update, use `.\update.ps1` to fetch and fast-forward `main`,
-build and test the native and managed components, publish the validated app to
-`build/publish/win-x64`, and launch it. The desktop shortcut points to that
-stable directory. The updater refuses dirty checkouts or a running switcher,
-never force-resets Git, and retains the previous installation as a
-`win-x64.previous-*` directory. Delete obsolete backups manually when no longer needed.
-`-CreateShortcut` is optional; it will not overwrite a shortcut pointing elsewhere.
+The updater builds, tests, and installs the x64 app in
+`build/publish/win-x64`. Keep the entire folder together. To update from
+`main`, quit the app from the tray, commit or stash any local changes, and run
+`.\update.ps1` from the repository. The updater retains the previous
+installation and records the version and commit in `build-info.json`.
 
 | Option | Purpose |
 | --- | --- |
-| `-Local` | Build the current clean checkout without fetching or switching branches. Useful for PR testing. |
-| `-Mock` | Skip the C++ build and publish simulated UI to the separate `build/publish/mock-win-x64` folder. |
-| `-NoLaunch` | Build and validate without starting the app. |
-| `-Tray` | Start in the notification area rather than opening the window. |
-| `-CreateShortcut` | Create a Windows desktop shortcut to the corresponding publish directory. |
+| `-Local` | Build the current clean checkout without fetching or switching branches. |
+| `-Mock` | Publish a simulated build without the native DLL to `build/publish/mock-win-x64`. |
+| `-NoLaunch` | Build, validate, and install without launching. |
+| `-Tray` | Launch in the notification area. |
+| `-CreateShortcut` | Create a desktop shortcut to the published executable. |
 
-The updater requires .NET 11, Git and (for real Bluetooth) Visual Studio C++
-Build Tools. It supports the Visual Studio 2026 and 2027 generators; if an
-existing CMake cache uses a different generator, configure a fresh native
-build directory before retrying. The full commit and version are recorded in
-`build-info.json` next to the executable.
+## Use the switcher
 
-See [release workflow](docs/releases.md) for versioning and release preparation.
+- Browse devices by swiping, pressing the arrow keys, or choosing a page dot.
+  Select **Use this device** to change the switching target.
+- Select **Switch to AirPods** to connect to Windows. To return to your iPhone,
+  select **Release from Windows**, then select the AirPods on the iPhone.
+- **X** hides the window. Reopen it from the notification-area icon, including
+  the overflow area. Right-click the icon for **Quit**.
+- For optional sign-in startup, put a shortcut in `shell:startup` with the
+  published executable as its target and append `--tray`.
+
+**Current output** marks an active Windows playback endpoint. Check audible
+playback to confirm routing.
+
+### Battery and in-ear playback
+
+Battery estimates use 10-percent steps. The app hides missing or stale
+readings. Case battery depends on what the earbuds relay.
+
+If readings are unavailable, put both AirPods in the case, close the lid, and
+select **Verify AirPods**. Follow the open, close, and reopen prompts. A
+successful match applies to the current monitoring session.
+
+With fresh readings and active Windows playback, two matching reports can
+confirm ear removal and pause a supported player. Reinsert within 60 seconds to
+allow the same session to resume. Playback or session changes can cancel
+automatic resume. See the [pairing notes](docs/blockers/pairing-notes.md) for
+hardware limitations.
 
 ## Build and run
 
-Use Windows PowerShell from the repository root. Install .NET 11 and Visual
-Studio 2026 Build Tools with Desktop development with C++, a Windows SDK with
-C++/WinRT headers, and the CMake tools for Windows.
+For a local build and publish, run `.\update.ps1 -Local -NoLaunch` from a
+clean checkout. For a manual build with Visual Studio 2026:
 
 ~~~powershell
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
 & $cmake -S . -B build/native -G 'Visual Studio 18 2026' -A x64
@@ -54,143 +78,44 @@ dotnet build src/AirPods.Desktop/AirPods.Desktop.csproj -c Release
 & .\src\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
 ~~~
 
-The managed build copies the native DLL alongside the application when the DLL
-has been built. To try the interface with simulated hardware, run:
+Use the corresponding generator for Visual Studio 2027. If an existing CMake
+cache was created by a different generator, configure a fresh native build
+directory and pass its Release output as `NativeBuildDirectory` to the
+managed build.
 
-~~~powershell
-& .\src\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe --mock
-~~~
-
-Click the AirPods icon in the Windows notification area to open the window.
-Look under the taskbar chevron if Windows puts it in the overflow. **X** hides
-the window. Right-click the icon for **Open AirPods** or **Quit**.
-
-### Verify AirPods for in-ear playback control
-
-Select the paired AirPods Pro 3 in the desktop app. Put both earbuds in the
-case, close the lid, and click **Verify AirPods**. Follow the prompts to open,
-close, and reopen the case. A successful match applies to the current monitor
-session. If verification fails or the ear readings stop updating, close the
-case and use the button to verify again.
-
-With fresh readings for both earbuds, play audio through the AirPods, remove
-one earbud, and reinsert it within 60 seconds to check pause and resume.
-
-To capture the lid steps and candidate decisions, launch with a log path in
-an existing writable directory. The trace uses candidate numbers in place of
-Bluetooth addresses.
-
-~~~powershell
-$env:AIRPODS_VERIFICATION_LOG = Join-Path (Get-Location).Path 'build/verify-airpods.log'
-& .\src\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
-~~~
-
-### Publish and launch from File Explorer
-
-After the native Release build above, publish to a folder you can keep in place.
-This framework-dependent build requires the .NET 11 x64 Runtime.
+To publish manually after the native Release build, run:
 
 ~~~powershell
 dotnet publish src/AirPods.Desktop/AirPods.Desktop.csproj -c Release -r win-x64 --self-contained false -o build/publish/win-x64
-Get-Item build/publish/win-x64/AirPods.Desktop.exe, build/publish/win-x64/AirPodsNative.dll
 ~~~
 
-Keep the entire publish folder together. Double-click `AirPods.Desktop.exe` in
-File Explorer or create a shortcut to it.
+The published app requires the .NET 11 x64 Runtime. Open
+`AirPods.Desktop.exe` from that folder and keep `AirPodsNative.dll` alongside it.
 
-To start in the notification area at sign-in, open `shell:startup` from File
-Explorer's address bar and place a shortcut there. In the shortcut's
-**Target** field, use the full quoted executable path followed by `--tray`,
-for example `"C:\Apps\AirPods2Windows\AirPods.Desktop.exe" --tray`. Delete that
-shortcut to turn off startup. For a simulated tray-only launch, use
-`--tray --mock`.
-
-Choose the AirPods by name and Bluetooth address. The window checks playback
-state while a device is selected. **Refresh** also reloads the paired-device
-list. The primary switch action is **Switch to AirPods** (or **Connect to
-Windows** for another device) when playback is inactive and **Release from
-Windows** when playback is active. If Bluetooth
-is connected but playback is inactive, **Release from Windows** is also
-available as a secondary action. Release asks Windows to pause its current playing media session
-before disconnecting the audio endpoints and Bluetooth link. Disconnect
-continues if the media app cannot be paused. To switch back, select the AirPods
-on your iPhone.
-
-## Live battery and ear status
-
-The app selects your AirPods automatically when there is one paired entry
-named AirPods. If there are several, choose the pair you want. The compact
-light window marks the selected pair as **Current output** when its Windows
-playback endpoint is active (this does not prove it is the default audio output).
-It shows live battery and ear status when it receives a matching BLE report.
-
-Battery estimates use 10-percent steps. Case battery appears when relayed by a
-supported earbud advertisement. The DLL accepts reports associated with the
-selected Windows device container or sent from the pair's matching public
-address. The DLL can also recognize address changes if it has an identity key
-saved for that pair from an earlier version.
-
-Battery and in-ear status appear automatically when the app receives matching
-readings. The app hides missing readings and readings older than 15 seconds.
-Changing devices clears the previous pair's readings.
-
-While the selected AirPods' Windows playback endpoint is active, two accepted
-advertisements showing a drop from both earbuds in ask Windows to pause its
-current media session. Two reports showing both earbuds in again can resume
-the same session within 60 seconds of a successful automatic pause. Playback
-or session changes reported by Windows cancel automatic resume. Missing or
-stale ear readings clear a pending confirmation. Both actions require a
-player that supports Windows media controls and leave Bluetooth connected.
-
-See [pairing notes](docs/blockers/pairing-notes.md) for the retrieval options
-and hardware blockers.
-
-Run the decoder checks after the native build with:
+### Tests
 
 ~~~powershell
 & (Join-Path (Split-Path $cmake) 'ctest.exe') --test-dir build/native -C Release --output-on-failure
-~~~
-
-## Desktop smoke check
-
-Run the Avalonia headless check from the repository root with .NET 11:
-
-~~~powershell
 dotnet run --project tests/desktop-smoke -c Release -- build/desktop-smoke
+.\tests\update\UpdateHelpers.Tests.ps1
 ~~~
 
-It exercises the actual window with simulated paired devices, keyboard
-selection (Tab and arrows), activation (Enter and Space), connect/release
-(including Bluetooth-only release), busy/empty/error states, long names,
-list overflow and hide/reopen. PNG frames at 100% and 150% simulated scaling
-are saved in the specified directory. Native Windows chrome and DPI,
-tray behavior and real audio routing still require Windows checks.
+The smoke test exercises the actual window with simulated devices and saves
+screenshots. Use the [hardware acceptance checks](docs/hardware-validation.md)
+for Windows tray behavior, audible routing, and iPhone switching.
 
-See the [desktop design specification](design/README.md) for UI tokens and
-the design-only references.
+## Project layout
 
-## Components
+- [Desktop](src/AirPods.Desktop) for the Avalonia window and tray icon.
+- [Interop](src/AirPods.Interop) for managed native bindings and mock services.
+- [Native](src/AirPods.Native) for Windows Bluetooth, audio, and BLE support.
+- [Diagnostics](docs/spike/cli-reference.md) for standalone tool commands.
+- [Design](design/README.md) for the UI specification and screenshots.
+- [Hardware notes](docs/spike/spike-notes.md) and [history](docs/history) for
+  validation results, earlier experiments, and archived plans.
+- [Release workflow](docs/releases.md) and [changelog](changelog.md) for
+  distribution and changes.
 
-- [AirPods.Native](src/AirPods.Native) builds the x64 DLL. It maps a paired Bluetooth address to
-  its Windows audio endpoints and checks playback state. Reconnect requests
-  capture before playback and waits only for playback activation. Release
-  asks active audio endpoints to disconnect, then verifies that the selected
-  device's Bluetooth link is down. Timeouts limit asynchronous lookups and
-  polling. A synchronous driver call can take longer.
-- [AirPods.Interop](src/AirPods.Interop) wraps the native C exports, owns the BLE watcher handle,
-  and provides simulated devices and BLE readings for UI testing.
-- [AirPods.Desktop](src/AirPods.Desktop) is the Avalonia 12 window. It checks selected-device state
-  every two seconds when the window is open and no switch is running.
-- [tools/diagnostics](tools/diagnostics) contains the standalone BLE diagnostics
-  source. It shares its decoder with the DLL and builds to
-  `build/native/Release/applePodsPro.exe`.
-- [tools/legacy](tools/legacy) contains the earlier Win32 prototype. Its
-  Windows CLI includes the standalone audio and GATT experiments from
-  [the experiment changelog](changelog.md).
-- [tests/native](tests/native) contains the CTest programs.
-- [docs/spike](docs/spike) contains the original requirements and test results.
-  The five-second switching target, audible playback, and iPhone reclamation
-  require hardware checks.
+## License
 
-See the [CLI reference](docs/spike/cli-reference.md) for standalone diagnostics
-and their build and run commands.
+AirPods2Windows is licensed under [GNU GPL version 3 only](LICENSE).

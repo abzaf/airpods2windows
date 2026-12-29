@@ -1,8 +1,8 @@
 # Bluetooth CLI reference
 
 Exploring AirPods Pro 3 connectivity between Windows 11 and an iPhone.
-Read [the spike plan](spikePRD.md) for the original audio-switching goals and
-[the changelog](../../changelog.md) for experiments and hardware results.
+Read [the spike plan](../history/spikePRD.md) for the original audio-switching goals and
+[the experiment archive](../history/experiment-history.md) for earlier experiments and hardware results.
 
 The single-file [windows-cli.cpp](../../tools/legacy/windows-cli.cpp) currently requests capture reconnect, requests
 playback reconnect, observes playback endpoint activation, and then requests a
