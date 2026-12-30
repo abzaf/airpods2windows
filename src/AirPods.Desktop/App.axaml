@@ -5,7 +5,7 @@
              x:Class="AirPods.Desktop.App" RequestedThemeVariant="Default">
     <TrayIcon.Icons>
         <TrayIcons>
-            <TrayIcon Icon="/Assets/airpods.ico" ToolTipText="AirPods Switcher" Clicked="OpenAirPods">
+            <TrayIcon Icon="/Assets/airpods.ico" ToolTipText="AirPods2Windows" Clicked="OpenAirPods">
                 <TrayIcon.Menu>
                     <NativeMenu>
                         <NativeMenuItem Header="Open AirPods" Click="OpenAirPods" />

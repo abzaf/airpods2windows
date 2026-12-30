@@ -1,4 +1,4 @@
-# AirPods Switcher design
+# AirPods2Windows design
 
 ## 1. Design tokens
 
@@ -77,7 +77,7 @@ It themes the whole app Apple-style and has its own Liquid Glass. The cost: move
 
 ```text
 +------------------------------------+  native Windows title bar
-|  AirPods Switcher          [↻]     |  header
+|  AirPods2Windows          [↻]     |  header
 |                                    |
 |           [ artwork ]              |
 |          Device name               |
