@@ -62,15 +62,9 @@ mapping, missing values, and freshness. Verify audible playback separately
 from endpoint activation. A GATT result of `Unreachable` leaves the device's
 service inventory unknown.
 
-## Commit & Pull Request Guidelines
-
-Use concise, imperative commit subjects that describe the change.
-
-Pull requests should explain the purpose, scope, validation performed, and remaining hardware limitations. Link relevant issues when available.
-
 ## Version Control and Release Standard
 
-### Branching and review (GitHub Flow)
+### Branching, commits, and pull requests
 
 - `main` is the reviewed integration branch; do not commit feature work directly to it.
 - Branch from the latest `main` for each task. Use `feat/` for features, `fix/`
@@ -93,9 +87,6 @@ Pull requests should explain the purpose, scope, validation performed, and remai
   `-beta.1`, `-rc.1`). Increment major for breaking stable releases, minor for
   backward-compatible features, and patch for backward-compatible bug fixes.
   Versions before `1.0.0` are pre-stable; document compatibility changes explicitly.
-- Start with `0.1.0-alpha.1` for the existing desktop app after the versioning
-  implementation is merged; progress to `0.1.0` after the agreed release checks.
-  Do not retroactively assign tags to the old experiment history.
 - Centralize the managed application version in `Directory.Build.props` rather
   than duplicating version literals across projects. Surface the version in the
   Windows title bar and build metadata; retain the full Git commit SHA for provenance.
@@ -124,8 +115,9 @@ Pull requests should explain the purpose, scope, validation performed, and remai
    `vMAJOR.MINOR.PATCH` (or `v0.1.0-alpha.1` for the first prerelease).
 4. Publish a matching GitHub Release with the changelog notes and tested Windows x64
    Velopack Setup executable, release feed, and update packages. Mark
-   alpha/beta/RC builds as prereleases. The in-app feed uses stable public
-   releases. Do not package design references, local secrets, or diagnostics.
+   alpha/beta/RC builds as prereleases. Alpha builds include prereleases in
+   the public update feed. Do not package design references, local secrets, or
+   diagnostics.
 5. Create tags and publish releases only when requested or approved by the maintainer.
 
 ### Local development updates

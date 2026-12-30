@@ -35,7 +35,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./build/tools/vpk.exe pack --packId AirPods2Windows --packVersion $version `
             --packDir ./build/publish/win-x64 --mainExe AirPods.Desktop.exe `
-            --outputDir ./build/velopack
+            --framework net11.0-x64-runtime,vcredist145-x64 --outputDir ./build/velopack
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $setup = Get-ChildItem build/velopack -Filter '*Setup.exe' | Select-Object -First 1
