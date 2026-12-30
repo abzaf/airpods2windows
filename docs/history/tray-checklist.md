@@ -45,7 +45,7 @@
 - [ ] Check in-case failure, out-of-range behavior, and pulling while the iPhone is actively playing.
 - [ ] Record timings, hardware context, audible routing, failures, and open questions in the spike notes. Identify which results came from mock checks and which came from hardware.
 
-**Verification** Use the [spike acceptance checks](../hardware-validation.md#switching-acceptance-checks), run the existing native CTest suite using the README, and run `git diff --check`.
+**Verification** Use the [current switching checks](../hardware-validation.md#switching-acceptance-checks), run the existing native CTest suite using the README, and run `git diff --check`.
 
 ### Checkpoint
 

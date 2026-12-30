@@ -1,72 +1,70 @@
 # AirPods2Windows
 
-Switch AirPods audio between a Windows 11 PC and an iPhone. Connect or release
-paired devices and see estimated battery and in-ear status when the app
-matches AirPods Pro 3 advertisements.
+AirPods2Windows is a Windows 11 tray app for switching AirPods Pro 3 audio
+between your PC and iPhone.
 
-![AirPods2Windows in light mode with simulated battery readings](design/refs/switcher-light.png)
+<!-- Screenshot or GIF placeholder -->
+
+## Features
+
+- Choose **Use this device** to select a paired device. Choose **Switch to
+  AirPods** or **Connect to Windows** to connect to the PC. To switch back,
+  choose **Release from Windows**, then select the AirPods on your iPhone.
+- Open the switcher from the Windows notification area. **X** hides the
+  window, and **Quit** on the tray menu exits the app.
+- Battery and in-ear readings appear only when the app matches Bluetooth Low
+  Energy (BLE) advertisements to your selected AirPods Pro 3. If readings are
+  unavailable, put both earbuds in the case, close the lid, select **Verify**,
+  and follow the open, close, and reopen prompts. Guided verification applies
+  to the current monitoring session.
+- With fresh in-ear readings and a supported Windows media player, removing an
+  earbud can pause playback. Reinserting it within 60 seconds can resume the
+  same media session.
+
+## Known limits
+
+- AirPods Pro 3 is the only supported AirPods model. Pair the earbuds in
+  Windows and on the iPhone before using the app.
+- BLE advertisements report battery in 10% steps. Case battery appears when
+  the earbuds relay it. Missing or stale readings are hidden, and changes in
+  advertising address can interrupt a verified session.
+- **Current output** reflects Windows playback endpoint activation. Listen
+  through the AirPods to confirm audio routing. Switching latency and iPhone
+  reclamation still need repeatable hardware validation.
 
 ## Install from source
 
-Pair your AirPods with Windows and your iPhone. On Windows, install Git,
-the .NET 11 SDK, and Visual Studio 2026 or 2027 Build Tools with **Desktop
-development with C++**, a Windows SDK with C++/WinRT headers, and CMake tools.
+Use Windows 11 x64 with Git, the .NET 11 SDK, and Visual Studio 2026 or 2027
+Build Tools. Install the **Desktop development with C++** workload with CMake
+tools and a Windows SDK that includes C++/WinRT headers.
 
-Run in Windows PowerShell:
+Clone the repository once:
 
 ~~~powershell
 git clone https://github.com/abzaf/airpods2windows.git
 cd airpods2windows
+~~~
+
+From the checkout, this one command builds and tests the app, publishes it,
+and creates a desktop shortcut:
+
+~~~powershell
 .\update.ps1 -CreateShortcut
 ~~~
 
-The updater builds, tests, and installs the x64 app in
-`build/publish/win-x64`. Keep the entire folder together. To update from
-`main`, quit the app from the tray, commit or stash any local changes, and run
-`.\update.ps1` from the repository. The updater retains the previous
-installation and records the version and commit in `build-info.json`.
+Run the command in native Windows PowerShell. The framework-dependent x64 app
+is published to `build/publish/win-x64` and uses the .NET 11 x64 Runtime.
+Keep the publish folder together. To update from `main`, quit the app, commit
+or stash local changes, then run [the updater](update.ps1) again.
 
-| Option | Purpose |
-| --- | --- |
-| `-Local` | Build the current clean checkout without fetching or switching branches. |
-| `-Mock` | Publish a simulated build without the native DLL to `build/publish/mock-win-x64`. |
-| `-NoLaunch` | Build, validate, and install without launching. |
-| `-Tray` | Launch in the notification area. |
-| `-CreateShortcut` | Create a desktop shortcut to the published executable. |
-
-## Use the switcher
-
-- Browse devices by swiping, pressing the arrow keys, or choosing a page dot.
-  Select **Use this device** to change the switching target.
-- Select **Switch to AirPods** to connect to Windows. To return to your iPhone,
-  select **Release from Windows**, then select the AirPods on the iPhone.
-- **X** hides the window. Reopen it from the notification-area icon, including
-  the overflow area. Right-click the icon for **Quit**.
-- For optional sign-in startup, put a shortcut in `shell:startup` with the
-  published executable as its target and append `--tray`.
-
-**Current output** marks an active Windows playback endpoint. Check audible
-playback to confirm routing.
-
-### Battery and in-ear playback
-
-Battery estimates use 10-percent steps. The app hides missing or stale
-readings. Case battery depends on what the earbuds relay.
-
-If readings are unavailable, put both AirPods in the case, close the lid, and
-select **Verify AirPods**. Follow the open, close, and reopen prompts. A
-successful match applies to the current monitoring session.
-
-With fresh readings and active Windows playback, two matching reports can
-confirm ear removal and pause a supported player. Reinsert within 60 seconds to
-allow the same session to resume. Playback or session changes can cancel
-automatic resume. See the [pairing notes](docs/blockers/pairing-notes.md) for
-hardware limitations.
+To start in the tray at sign-in, put a shortcut to the published app in
+`shell:startup` and append `--tray` to the shortcut target.
 
 ## Build and run
 
-For a local build and publish, run `.\update.ps1 -Local -NoLaunch` from a
-clean checkout. For a manual build with Visual Studio 2026:
+With the prerequisites above, run `.\update.ps1 -Local -NoLaunch` from a
+clean checkout to build, test, and publish that revision. To build manually
+with Visual Studio 2026:
 
 ~~~powershell
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -104,17 +102,12 @@ The smoke test exercises the actual window with simulated devices and saves
 screenshots. Use the [hardware acceptance checks](docs/hardware-validation.md)
 for Windows tray behavior, audible routing, and iPhone switching.
 
-## Project layout
+## Contributing
 
-- [Desktop](src/AirPods.Desktop) for the Avalonia window and tray icon.
-- [Interop](src/AirPods.Interop) for managed native bindings and mock services.
-- [Native](src/AirPods.Native) for Windows Bluetooth, audio, and BLE support.
-- [Diagnostics](docs/spike/cli-reference.md) for standalone tool commands.
-- [Design](design/README.md) for the UI specification and screenshots.
-- [Hardware notes](docs/spike/spike-notes.md) and [history](docs/history) for
-  validation results, earlier experiments, and archived plans.
-- [Release workflow](docs/releases.md) and [changelog](changelog.md) for
-  distribution and changes.
+See the [repository guidelines](AGENTS.md) for architecture and the PR workflow.
+Use the [hardware validation checklist](docs/hardware-validation.md) for
+physical tests. The original plans and experiment results are in
+[the archive](docs/history).
 
 ## License
 
