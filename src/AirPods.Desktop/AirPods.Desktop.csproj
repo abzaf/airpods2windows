@@ -15,6 +15,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
     <PackageReference Include="LiquidGlassAvaloniaUI" Version="1.2.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="../AirPods.Interop/AirPods.Interop.csproj" />
     <Content Include="$(NativeBuildDirectory)/AirPodsNative.dll" Condition="Exists('$(NativeBuildDirectory)/AirPodsNative.dll')">
       <Link>AirPodsNative.dll</Link>
