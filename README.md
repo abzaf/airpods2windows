@@ -3,9 +3,6 @@
 AirPods2Windows is a Windows 11 tray app that connects your AirPods Pro 3 to
 your PC and releases them so you can pick them up on your iPhone.
 
-This is an early alpha. Switching speed and hand-back to the iPhone haven't
-been reliably tested yet.
-
 ![AirPods2Windows in light mode with simulated paired devices](design/refs/switcher-light.png)
 ![AirPods2Windows in dark mode with simulated paired devices](design/refs/switcher-dark.png)
 
@@ -30,7 +27,8 @@ AirPods2Windows is an independent project and is not affiliated with Apple.
   Bluetooth devices show up in the app but are untested.
 - BLE advertisements report battery in 10% steps. Case battery appears when
   the earbuds relay it. Missing or stale readings are hidden, and changes in
-  advertising address can interrupt a verified session.
+  advertising address can interrupt a verified session due to needing a signed certificate
+  on Windows to read the AAP payload emitted from the Pros 3 which turns off Secure Boot.
 - **Current output** reflects Windows playback endpoint activation. Listen
   through the AirPods to confirm audio routing.
 
