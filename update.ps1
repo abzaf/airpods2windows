@@ -24,7 +24,7 @@ function Invoke-Checked {
 
 function Assert-AppStopped {
     if (Get-Process -Name 'AirPods.Desktop' -ErrorAction SilentlyContinue) {
-        throw 'Quit AirPods Switcher from the notification-area menu, then rerun the updater. X only hides it.'
+        throw 'Quit AirPods2Windows from the notification-area menu, then rerun the updater. X only hides it.'
     }
 }
 
@@ -179,7 +179,7 @@ try {
     if ($Mock) { $launchArgs += '--mock' }
     if ($Tray) { $launchArgs += '--tray' }
     if ($CreateShortcut) {
-        $name = if ($Mock) { 'AirPods Switcher (Mock)' } else { 'AirPods Switcher' }
+        $name = if ($Mock) { 'AirPods2Windows (Mock)' } else { 'AirPods2Windows' }
         New-AppShortcut -Executable $exe -Name $name -LaunchArguments $launchArgs
     }
     Write-Host "Installed $version ($commit) at $destination"
