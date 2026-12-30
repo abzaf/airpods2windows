@@ -30,9 +30,8 @@ toolchain is unavailable.
   explicitly accepted outstanding hardware checks.
 - Merge the reviewed release PR. Verify that the selected commit is on `main`
   and its version matches the intended release tag.
-- From the exact clean merged commit, use `.\update.ps1 -Local -NoLaunch` on Windows.
-  Verify `build/publish/win-x64/build-info.json`, the executable, and the native
-  DLL. Archive the whole publish directory (not the design or diagnostics).
+- From the exact clean merged commit, follow [the installer build and test
+  procedure](#build-and-test-the-installer) before tagging.
 - With maintainer approval, create an annotated Git tag for that exact commit.
   For the first prerelease, for example:
 
@@ -42,10 +41,43 @@ toolchain is unavailable.
   ~~~
 
   Replace the placeholder with the verified commit; do not move or reuse tags.
-- Create the matching GitHub Release, mark it as a prerelease when appropriate,
-  include release notes and attach the tested Windows x64 archive. Do not
-  claim physical Windows validation based only on CI or mock tests.
+- Create the matching GitHub Release manually with the release notes and the
+  tested Velopack Setup executable, `releases.win.json`, and all generated
+  `.nupkg` update packages from the same build. Keep the asset names intact.
+  Mark prereleases accordingly. The app checks public, stable releases only,
+  so prerelease installers are distributed manually.
+- Keep the Windows channel and pack ID consistent across releases. Use a
+  version higher than the previous release and package from the exact tagged
+  commit. The PowerShell updater remains the source-build path.
 
-The development updater always targets the latest reviewed `main` by default.
-It is not an end-user updater from published release assets; that is future
-work. Versioned GitHub Release archives are the eventual end-user install path.
+## Build and test the installer
+
+In native Windows PowerShell, install the matching packaging tool once with
+`dotnet tool install --global vpk --version 1.2.161`. Use a clean checkout,
+quit the running app, and run:
+
+~~~powershell
+.\update.ps1 -Local -NoLaunch
+
+vpk pack --packId AirPods2Windows --packVersion 0.1.0-alpha.1 `
+  --packDir .\build\publish\win-x64 --mainExe AirPods.Desktop.exe `
+  --outputDir .\build\velopack
+~~~
+
+Replace the example version with the value from
+[Directory.Build.props](../Directory.Build.props), including any suffix.
+Verify the publish directory contains the executable, `AirPodsNative.dll`,
+and `build-info.json` for the intended commit.
+
+Run the generated Setup executable from `build/velopack` on Windows with
+the .NET 11 x64 Runtime installed. Open the installed app, confirm it lists
+the expected devices, and check that hiding, reopening, and quitting from
+the tray still work. Confirm the app opens offline and has no update entry
+on a fresh install with no staged update.
+
+To validate the upgrade path, use an older installed build and a higher
+version from a public, stable feed. Verify the tray entry appears only
+after the download finishes. Quit and reopen without selecting the entry
+and confirm the old version still runs. Then choose **Update ready, restart
+to apply** and verify the new version launches with working tray controls.
+Record which checks used real AirPods and which used simulation.

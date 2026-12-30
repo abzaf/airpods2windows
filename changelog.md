@@ -11,6 +11,9 @@ published yet.
 
 ### Added
 
+- Velopack Windows installer and a background check for public, stable updates.
+  Downloaded updates are applied when you choose to restart from the tray menu.
+
 - Windows x64 desktop switcher for previously paired AirPods and other Bluetooth devices.
 - Live battery estimates, charging and in-ear status from matched BLE reports.
 - Notification-area icon, hide/reopen behavior and optional tray-only launch.
