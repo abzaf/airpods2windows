@@ -44,8 +44,9 @@ toolchain is unavailable.
 - Create the matching GitHub Release manually with the release notes and the
   tested Velopack Setup executable, `releases.win.json`, and all generated
   `.nupkg` update packages from the same build. Keep the asset names intact.
-  Mark prereleases accordingly. The app checks public, stable releases only,
-  so prerelease installers are distributed manually.
+  Mark prereleases accordingly. Alpha builds check public GitHub releases
+  and prereleases. Before shipping a stable build, set the GitHub source
+  in `UpdateService` to exclude prereleases.
 - Keep the Windows channel and pack ID consistent across releases. Use a
   version higher than the previous release and package from the exact tagged
   commit. The PowerShell updater remains the source-build path.
@@ -61,7 +62,7 @@ quit the running app, and run:
 
 vpk pack --packId AirPods2Windows --packVersion 0.1.0-alpha.1 `
   --packDir .\build\publish\win-x64 --mainExe AirPods.Desktop.exe `
-  --outputDir .\build\velopack
+  --framework net11.0-x64-runtime,vcredist145-x64 --outputDir .\build\velopack
 ~~~
 
 Replace the example version with the value from
@@ -69,14 +70,16 @@ Replace the example version with the value from
 Verify the publish directory contains the executable, `AirPodsNative.dll`,
 and `build-info.json` for the intended commit.
 
-Run the generated Setup executable from `build/velopack` on Windows with
-the .NET 11 x64 Runtime installed. Open the installed app, confirm it lists
+Run the generated Setup executable from `build/velopack` on Windows 11 x64.
+Setup checks for the .NET 11 x64 Runtime and Visual C++ 2026 x64
+Redistributable and installs missing prerequisites. Open the installed app,
+confirm it lists
 the expected devices, and check that hiding, reopening, and quitting from
 the tray still work. Confirm the app opens offline and has no update entry
 on a fresh install with no staged update.
 
 To validate the upgrade path, use an older installed build and a higher
-version from a public, stable feed. Verify the tray entry appears only
+version listed in the public GitHub release feed. Verify the tray entry appears only
 after the download finishes. Quit and reopen without selecting the entry
 and confirm the old version still runs. Then choose **Update ready, restart
 to apply** and verify the new version launches with working tray controls.

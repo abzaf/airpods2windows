@@ -18,8 +18,8 @@ between Windows and an iPhone.
 - [Design specification](design/README.md) guides desktop UI changes.
   Keep the design-only references out of app packages.
 - [Hardware validation](docs/hardware-validation.md) lists current acceptance
-  checks. [Spike notes](docs/spike/spike-notes.md) record hardware results.
-- [History](docs/history) preserves the earlier plans and experiments.
+  checks. [Limitations](docs/limitations.md) documents supported behavior and
+  earlier approaches.
 - [Changelog](changelog.md), [version metadata](Directory.Build.props), and
   [release workflow](docs/releases.md) track application releases.
 - [Updater](update.ps1) builds and publishes the app on Windows.
@@ -54,8 +54,7 @@ Use `docs/hardware-validation.md` for manual pass/fail checks. Record switching
 latency, audible routing, iPhone reclamation, in-case and out-of-range failures,
 and active-iPhone-playback behavior.
 
-Record timings, errors, hardware context, and unresolved questions in
-`docs/spike/spike-notes.md`.
+Include timings, errors, hardware context, and open questions in the PR.
 
 Report whether validation used real hardware or a build and simulated checks.
 For decoder changes, check payload bounds, supported formats, left and right
@@ -63,15 +62,9 @@ mapping, missing values, and freshness. Verify audible playback separately
 from endpoint activation. A GATT result of `Unreachable` leaves the device's
 service inventory unknown.
 
-## Commit & Pull Request Guidelines
-
-Use concise, imperative commit subjects that describe the change.
-
-Pull requests should explain the purpose, scope, validation performed, and remaining hardware limitations. Link relevant issues when available.
-
 ## Version Control and Release Standard
 
-### Branching and review (GitHub Flow)
+### Branching, commits, and pull requests
 
 - `main` is the reviewed integration branch; do not commit feature work directly to it.
 - Branch from the latest `main` for each task. Use `feat/` for features, `fix/`
@@ -94,9 +87,6 @@ Pull requests should explain the purpose, scope, validation performed, and remai
   `-beta.1`, `-rc.1`). Increment major for breaking stable releases, minor for
   backward-compatible features, and patch for backward-compatible bug fixes.
   Versions before `1.0.0` are pre-stable; document compatibility changes explicitly.
-- Start with `0.1.0-alpha.1` for the existing desktop app after the versioning
-  implementation is merged; progress to `0.1.0` after the agreed release checks.
-  Do not retroactively assign tags to the old experiment history.
 - Centralize the managed application version in `Directory.Build.props` rather
   than duplicating version literals across projects. Surface the version in the
   Windows title bar and build metadata; retain the full Git commit SHA for provenance.
@@ -111,8 +101,6 @@ Pull requests should explain the purpose, scope, validation performed, and remai
   limitations where relevant.
 - Each feature or fix PR adds a concise user-facing entry under `Unreleased`.
   Documentation-only or internal changes need an entry only if relevant to users.
-- Preserve pre-versioning experiment evidence in `docs/history/experiment-history.md`.
-  Record current technical and hardware validation in `docs/spike/spike-notes.md`.
 - At release preparation, move the appropriate `Unreleased` entries into the new
   version section, date the release, and retain a fresh `Unreleased` section.
 
@@ -127,8 +115,9 @@ Pull requests should explain the purpose, scope, validation performed, and remai
    `vMAJOR.MINOR.PATCH` (or `v0.1.0-alpha.1` for the first prerelease).
 4. Publish a matching GitHub Release with the changelog notes and tested Windows x64
    Velopack Setup executable, release feed, and update packages. Mark
-   alpha/beta/RC builds as prereleases. The in-app feed uses stable public
-   releases. Do not package design references, local secrets, or diagnostics.
+   alpha/beta/RC builds as prereleases. Alpha builds include prereleases in
+   the public update feed. Do not package design references, local secrets, or
+   diagnostics.
 5. Create tags and publish releases only when requested or approved by the maintainer.
 
 ### Local development updates

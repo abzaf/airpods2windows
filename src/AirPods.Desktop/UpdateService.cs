@@ -16,14 +16,14 @@ internal sealed class UpdateService
         try
         {
             manager = new UpdateManager(
-                new GithubSource("https://github.com/abzaf/airpods2windows", null, false));
+                new GithubSource("https://github.com/abzaf/airpods2windows", null, prerelease: true));
             if (!manager.IsInstalled) return null;
 
             pending = manager.UpdatePendingRestart;
             var update = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
             if (update is null)
             {
-                VelopackLocator.Current.Log.Info("No newer public stable update found.");
+                VelopackLocator.Current.Log.Info("No newer public update found.");
                 return pending;
             }
 

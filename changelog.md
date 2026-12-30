@@ -1,8 +1,8 @@
 # Changelog
 
 User-facing changes are recorded here using the Keep a Changelog structure.
-Versions follow Semantic Versioning. The original technical experiment record
-is preserved in [experiment history](docs/history/experiment-history.md).
+Versions follow Semantic Versioning. See [limitations](docs/limitations.md)
+for current boundaries and results from earlier approaches.
 
 ## [Unreleased]
 
@@ -11,7 +11,8 @@ published yet.
 
 ### Added
 
-- Velopack Windows installer and a background check for public, stable updates.
+- Velopack Windows installer with runtime prerequisite checks and background
+  updates from public GitHub releases, including prereleases during the alpha.
   Downloaded updates are applied when you choose to restart from the tray menu.
 
 - Windows x64 desktop switcher for previously paired AirPods and other Bluetooth devices.

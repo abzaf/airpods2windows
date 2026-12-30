@@ -3,7 +3,10 @@
 AirPods2Windows is a Windows 11 tray app for switching AirPods Pro 3 audio
 between your PC and iPhone.
 
-<!-- Screenshot or GIF placeholder -->
+![AirPods2Windows in light mode with simulated paired devices](design/refs/switcher-light.png)
+![AirPods2Windows in dark mode with simulated paired devices](design/refs/switcher-dark.png)
+
+AirPods2Windows is an independent project and is not affiliated with Apple.
 
 ## Features
 
@@ -35,13 +38,13 @@ between your PC and iPhone.
 ## Install
 
 Download and run the Windows x64 `Setup.exe` from [GitHub Releases](https://github.com/abzaf/airpods2windows/releases).
-The installer filename includes the app name. Install the .NET 11 x64 Runtime
-before launching the app.
+The installer checks for the required runtimes and installs them if needed.
+Windows SmartScreen may warn when you open Setup because the installer is unsigned.
 
 The installed app checks for updates at startup and downloads available
 updates in the background. When a download is ready, choose **Update ready,
-restart to apply** in the tray menu. The update feed uses public, stable
-GitHub releases.
+restart to apply** in the tray menu. During the alpha, the app also checks public GitHub
+prereleases.
 
 ### Install from source
 
@@ -117,8 +120,8 @@ for Windows tray behavior, audible routing, and iPhone switching.
 
 See the [repository guidelines](AGENTS.md) for architecture and the PR workflow.
 Use the [hardware validation checklist](docs/hardware-validation.md) for
-physical tests. The original plans and experiment results are in
-[the archive](docs/history).
+physical tests. See [limitations](docs/limitations.md) for supported behavior
+and results from earlier approaches.
 
 ## License
 
