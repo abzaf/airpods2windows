@@ -30,7 +30,7 @@ async Task Run()
     window.Show();
     var version = typeof(MainWindow).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-    Require(window.Title == $"AirPods Switcher {version}", "Window title identifies the application version");
+    Require(window.Title == $"AirPods2Windows {version}", "Window title identifies the application version");
     await WaitFor(() => vm.CanConnect);
     await WaitFor(() => vm.Live.HasMatchedReadings);
     var picker = window.FindControl<Carousel>("DeviceCarousel")!;

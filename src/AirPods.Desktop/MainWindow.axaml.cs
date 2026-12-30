@@ -87,7 +87,7 @@ public sealed partial class MainWindow : Window
         var version = typeof(MainWindow).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         if (!string.IsNullOrEmpty(version))
-            Title = $"AirPods Switcher {version.Split('+')[0]}";
+            Title = $"AirPods2Windows {version.Split('+')[0]}";
         timer.Tick += (_, _) =>
         {
             if (IsVisible) UpdateEffects();
