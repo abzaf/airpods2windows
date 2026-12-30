@@ -5,28 +5,28 @@
 This repository contains a Windows 11 app for switching AirPods Pro 3 audio
 between Windows and an iPhone.
 
-- `src/AirPods.Desktop/`: Avalonia window, view models, and assets.
-- `design/README.md`: UI design specification; follow it for desktop UI changes.
-- `design/refs/`: design-only references; do not package these in the app.
-- `src/AirPods.Interop/`: C# wrappers and mock services.
-- `src/AirPods.Native/`: C++ Bluetooth and audio DLL.
-- `tests/native/`: native tests registered with CTest.
-- `tools/diagnostics/` and `tools/legacy/`: standalone diagnostics and the Win32 prototype.
-- `docs/hardware-validation.md`: current hardware acceptance checks. Read it before contributing.
-- `docs/spike/spike-notes.md`: hardware results and open validation questions.
-- `changelog.md`: user-facing release changelog, with an `Unreleased` section.
-- `docs/history/experiment-history.md`: preserved pre-versioning experiment record.
-- `Directory.Build.props`: central application version.
-- `update.ps1`: Windows development updater and standard publish location.
-- `docs/releases.md`: release preparation and tagging checklist.
-- `brainstorm.txt`: user-maintained ideas and progress notes.
-
-Read `brainstorm.txt` for context before contributing. Edit it only when the
-user explicitly asks. Proposed ideas in it do not authorize implementation.
+- [AirPods.Desktop](src/AirPods.Desktop) owns the Avalonia window, tray lifecycle,
+  device selection, switching commands, and live status presentation.
+- [AirPods.Interop](src/AirPods.Interop) provides the managed service contracts,
+  P/Invoke bindings, native monitor lifetime handling, and mock services.
+- [AirPods.Native](src/AirPods.Native) builds the Windows x64 `AirPodsNative.dll`.
+  It handles paired device enumeration, audio connection and release, BLE
+  monitoring, and guided verification.
+- [Tests](tests) cover native logic with CTest, the desktop through a simulated
+  Avalonia smoke run, and the PowerShell updater helpers.
+- [Diagnostics and prototypes](tools) contain standalone tools.
+- [Design specification](design/README.md) guides desktop UI changes.
+  Keep the design-only references out of app packages.
+- [Hardware validation](docs/hardware-validation.md) lists current acceptance
+  checks. [Spike notes](docs/spike/spike-notes.md) record hardware results.
+- [History](docs/history) preserves the earlier plans and experiments.
+- [Changelog](changelog.md), [version metadata](Directory.Build.props), and
+  [release workflow](docs/releases.md) track application releases.
+- [Updater](update.ps1) builds and publishes the app on Windows.
 
 ## Build, Test, and Development Commands
 
-Use the CMake, .NET, and CTest commands in `README.md`. The root
+Use the CMake, .NET, and CTest commands in the [build guide](README.md#build-and-run). The root
 `build/` directory holds local output and diagnostics. The desktop executable
 is under `src/AirPods.Desktop/bin/Release/net11.0/`.
 
@@ -141,8 +141,3 @@ Pull requests should explain the purpose, scope, validation performed, and remai
   end-user installations rather than requiring Git or developer tooling.
 - A version in source code is not a release until its tag and GitHub Release
   have been explicitly created. Do not claim they exist before verification.
-
-## Agent Instructions
-
-Agents may write code and must explain the APIs and implementation. The original
-learning requirement is recorded in `docs/history/spikePRD.md`.
