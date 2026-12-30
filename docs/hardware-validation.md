@@ -3,8 +3,8 @@
 Use a Windows 11 PC, AirPods Pro 3 paired to the PC and an iPhone, and a
 published x64 app build. Record the build commit, Windows and Bluetooth
 hardware, timings, errors, observed audio routing, and open questions in
-[spike notes](spike/spike-notes.md). Label each result as simulated or
-physical. Before the physical checks, run the native CTest suite from the
+the PR or issue where you report the results. Label each result as simulated
+or physical. Before the physical checks, run the native CTest suite from the
 [build guide](../README.md#tests).
 
 ## Switching acceptance checks
@@ -46,5 +46,4 @@ To trace guided verification, set `AIRPODS_VERIFICATION_LOG` to a writable
 log file path before launching the app. Trace entries use candidate numbers
 in place of Bluetooth addresses.
 
-See the [original spike plan](history/spikePRD.md) and
-[tray implementation checklist](history/tray-checklist.md) for historical context.
+See [limitations](limitations.md) for results from earlier approaches.

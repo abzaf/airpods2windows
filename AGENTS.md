@@ -18,8 +18,8 @@ between Windows and an iPhone.
 - [Design specification](design/README.md) guides desktop UI changes.
   Keep the design-only references out of app packages.
 - [Hardware validation](docs/hardware-validation.md) lists current acceptance
-  checks. [Spike notes](docs/spike/spike-notes.md) record hardware results.
-- [History](docs/history) preserves the earlier plans and experiments.
+  checks. [Limitations](docs/limitations.md) documents supported behavior and
+  earlier approaches.
 - [Changelog](changelog.md), [version metadata](Directory.Build.props), and
   [release workflow](docs/releases.md) track application releases.
 - [Updater](update.ps1) builds and publishes the app on Windows.
@@ -54,8 +54,7 @@ Use `docs/hardware-validation.md` for manual pass/fail checks. Record switching
 latency, audible routing, iPhone reclamation, in-case and out-of-range failures,
 and active-iPhone-playback behavior.
 
-Record timings, errors, hardware context, and unresolved questions in
-`docs/spike/spike-notes.md`.
+Include timings, errors, hardware context, and open questions in the PR.
 
 Report whether validation used real hardware or a build and simulated checks.
 For decoder changes, check payload bounds, supported formats, left and right
@@ -111,8 +110,6 @@ Pull requests should explain the purpose, scope, validation performed, and remai
   limitations where relevant.
 - Each feature or fix PR adds a concise user-facing entry under `Unreleased`.
   Documentation-only or internal changes need an entry only if relevant to users.
-- Preserve pre-versioning experiment evidence in `docs/history/experiment-history.md`.
-  Record current technical and hardware validation in `docs/spike/spike-notes.md`.
 - At release preparation, move the appropriate `Unreleased` entries into the new
   version section, date the release, and retain a fresh `Unreleased` section.
 

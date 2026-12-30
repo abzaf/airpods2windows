@@ -117,8 +117,8 @@ for Windows tray behavior, audible routing, and iPhone switching.
 
 See the [repository guidelines](AGENTS.md) for architecture and the PR workflow.
 Use the [hardware validation checklist](docs/hardware-validation.md) for
-physical tests. The original plans and experiment results are in
-[the archive](docs/history).
+physical tests. See [limitations](docs/limitations.md) for supported behavior
+and results from earlier approaches.
 
 ## License
 

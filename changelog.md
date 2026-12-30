@@ -1,8 +1,8 @@
 # Changelog
 
 User-facing changes are recorded here using the Keep a Changelog structure.
-Versions follow Semantic Versioning. The original technical experiment record
-is preserved in [experiment history](docs/history/experiment-history.md).
+Versions follow Semantic Versioning. See [limitations](docs/limitations.md)
+for current boundaries and results from earlier approaches.
 
 ## [Unreleased]
 
