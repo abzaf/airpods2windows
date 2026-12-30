@@ -27,6 +27,42 @@ jobs:
       - name: Build, test and publish x64
         shell: pwsh
         run: ./update.ps1 -Local -NoLaunch
+      - name: Package and smoke-test the Velopack installer
+        shell: pwsh
+        run: |
+          $version = (Get-Content build/publish/win-x64/build-info.json -Raw | ConvertFrom-Json).version
+          dotnet tool install --tool-path build/tools vpk --version 1.2.161
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./build/tools/vpk.exe pack --packId AirPods2Windows --packVersion $version `
+            --packDir ./build/publish/win-x64 --mainExe AirPods.Desktop.exe `
+            --outputDir ./build/velopack
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setup = Get-ChildItem build/velopack -Filter '*Setup.exe' | Select-Object -First 1
+          if (!$setup) { throw 'Velopack Setup executable is missing.' }
+          $installDir = Join-Path $env:RUNNER_TEMP 'AirPods2Windows-Smoke'
+          $installLog = Join-Path $env:RUNNER_TEMP 'AirPods2Windows-Setup.log'
+          $install = Start-Process $setup.FullName -ArgumentList @(
+            '--silent', '--installto', ('"{0}"' -f $installDir), '--log', ('"{0}"' -f $installLog)
+          ) -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+            if (Test-Path $installLog) { Get-Content $installLog }
+            throw "Velopack Setup exited with code $($install.ExitCode)."
+          }
+
+          $exe = Join-Path $installDir 'current/AirPods.Desktop.exe'
+          $native = Join-Path $installDir 'current/AirPodsNative.dll'
+          if (!(Test-Path $exe) -or !(Test-Path $native)) {
+            throw 'The installed app or native DLL is missing.'
+          }
+          $app = Start-Process $exe -PassThru
+          try {
+            if (!$app.WaitForInputIdle(15000) -or $app.HasExited) {
+              throw 'The installed desktop app did not start.'
+            }
+          } finally {
+            if (!$app.HasExited) { Stop-Process -InputObject $app -Force }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: AirPods2Windows-win-x64-${{ github.sha }}

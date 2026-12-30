@@ -32,7 +32,18 @@ between your PC and iPhone.
   through the AirPods to confirm audio routing. Switching latency and iPhone
   reclamation still need repeatable hardware validation.
 
-## Install from source
+## Install
+
+Download and run the Windows x64 `Setup.exe` from [GitHub Releases](https://github.com/abzaf/airpods2windows/releases).
+The installer filename includes the app name. Install the .NET 11 x64 Runtime
+before launching the app.
+
+The installed app checks for updates at startup and downloads available
+updates in the background. When a download is ready, choose **Update ready,
+restart to apply** in the tray menu. The update feed uses public, stable
+GitHub releases.
+
+### Install from source
 
 Use Windows 11 x64 with Git, the .NET 11 SDK, and Visual Studio 2026 or 2027
 Build Tools. Install the **Desktop development with C++** workload with CMake

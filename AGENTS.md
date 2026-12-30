@@ -67,7 +67,7 @@ service inventory unknown.
 
 Use concise, imperative commit subjects that describe the change.
 
-Pull requests should explain the purpose, scope, validation performed, and remaining hardware limitations. Link relevant issues when available. Keep changes within the spike's explicit goals; propose scope expansions separately.
+Pull requests should explain the purpose, scope, validation performed, and remaining hardware limitations. Link relevant issues when available.
 
 ## Version Control and Release Standard
 
@@ -120,12 +120,15 @@ Pull requests should explain the purpose, scope, validation performed, and remai
 
 1. Prepare a release PR: update the central version and finalize the changelog.
 2. Build and test the native Windows x64 DLL and desktop app; run automated checks
-   and the appropriate physical acceptance checks. Document unresolved limitations.
+   and the appropriate physical acceptance checks. Package the clean build with
+   `vpk pack` and test the generated Setup executable using the
+   [release guide](docs/releases.md#build-and-test-the-installer).
 3. After the release PR is reviewed and merged, tag its exact `main` commit using
    `vMAJOR.MINOR.PATCH` (or `v0.1.0-alpha.1` for the first prerelease).
 4. Publish a matching GitHub Release with the changelog notes and tested Windows x64
-   archive containing the app and compatible native DLL. Mark alpha/beta/RC builds
-   as prereleases. Do not package design references, local secrets, or diagnostics.
+   Velopack Setup executable, release feed, and update packages. Mark
+   alpha/beta/RC builds as prereleases. The in-app feed uses stable public
+   releases. Do not package design references, local secrets, or diagnostics.
 5. Create tags and publish releases only when requested or approved by the maintainer.
 
 ### Local development updates
