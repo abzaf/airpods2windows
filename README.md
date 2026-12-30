@@ -1,7 +1,10 @@
 # AirPods2Windows
 
-AirPods2Windows is a Windows 11 tray app for switching AirPods Pro 3 audio
-between your PC and iPhone.
+AirPods2Windows is a Windows 11 tray app that connects your AirPods Pro 3 to
+your PC and releases them so you can pick them up on your iPhone.
+
+This is an early alpha. Switching speed and hand-back to the iPhone haven't
+been reliably tested yet.
 
 ![AirPods2Windows in light mode with simulated paired devices](design/refs/switcher-light.png)
 ![AirPods2Windows in dark mode with simulated paired devices](design/refs/switcher-dark.png)
@@ -10,9 +13,6 @@ AirPods2Windows is an independent project and is not affiliated with Apple.
 
 ## Features
 
-- Choose **Use this device** to select a paired device. Choose **Switch to
-  AirPods** or **Connect to Windows** to connect to the PC. To switch back,
-  choose **Release from Windows**, then select the AirPods on your iPhone.
 - Open the switcher from the Windows notification area. **X** hides the
   window, and **Quit** on the tray menu exits the app.
 - Battery and in-ear readings appear only when the app matches Bluetooth Low
@@ -26,59 +26,72 @@ AirPods2Windows is an independent project and is not affiliated with Apple.
 
 ## Known limits
 
-- AirPods Pro 3 is the only supported AirPods model. Pair the earbuds in
-  Windows and on the iPhone before using the app.
+- AirPods Pro 3 is the only supported model. Other paired AirPods models and
+  Bluetooth devices show up in the app but are untested.
 - BLE advertisements report battery in 10% steps. Case battery appears when
   the earbuds relay it. Missing or stale readings are hidden, and changes in
   advertising address can interrupt a verified session.
 - **Current output** reflects Windows playback endpoint activation. Listen
-  through the AirPods to confirm audio routing. Switching latency and iPhone
-  reclamation still need repeatable hardware validation.
+  through the AirPods to confirm audio routing.
 
 ## Install
 
 Download and run the Windows x64 `Setup.exe` from [GitHub Releases](https://github.com/abzaf/airpods2windows/releases).
 The installer checks for the required runtimes and installs them if needed.
-Windows SmartScreen may warn when you open Setup because the installer is unsigned.
+The installer is unsigned, so Windows SmartScreen may warn when you open it.
+If you downloaded it from the project's Releases page, click **More info**,
+then **Run anyway**.
 
 The installed app checks for updates at startup and downloads available
 updates in the background. When a download is ready, choose **Update ready,
 restart to apply** in the tray menu. During the alpha, the app also checks public GitHub
 prereleases.
 
-### Install from source
+### Start in the tray at sign-in
 
-Use Windows 11 x64 with Git, the .NET 11 SDK, and Visual Studio 2026 or 2027
-Build Tools. Install the **Desktop development with C++** workload with CMake
-tools and a Windows SDK that includes C++/WinRT headers.
+1. Press **Win+R**, enter `shell:startup`, and press **Enter**.
+2. In the Startup folder, right-click an empty spot and choose **New > Shortcut**.
+3. Enter this target, with `--tray` outside the quotes:
 
-Clone the repository once:
+   ~~~text
+   "%LOCALAPPDATA%\AirPods2Windows\current\AirPods.Desktop.exe" --tray
+   ~~~
+
+4. Name the shortcut **AirPods2Windows**. Quit the app from the tray, then
+   double-click the shortcut to check that it opens in the notification area.
+
+To uninstall, open **Windows Settings > Apps > Installed apps**, find
+**AirPods2Windows**, and select **Uninstall**. Delete the shortcut from
+`shell:startup` if you created one.
+
+## Use AirPods2Windows
+
+1. Pair your AirPods Pro 3 with Windows and your iPhone. Open AirPods2Windows.
+2. Browse to your AirPods and choose **Use this device** if they aren't
+   already selected. Choose **Switch to AirPods** to connect to your PC.
+3. To listen on your iPhone again, choose **Release from Windows**, then
+   select the AirPods on your iPhone.
+
+## Build and run
+
+Use Windows 11 x64 with Git, the .NET 11 SDK, and Visual Studio 2026 Build
+Tools. Install the **Desktop development with C++** workload with CMake tools
+and a Windows SDK that includes C++/WinRT headers.
+
+In Windows PowerShell, clone and build the app:
 
 ~~~powershell
 git clone https://github.com/abzaf/airpods2windows.git
 cd airpods2windows
+.\update.ps1 -Local -CreateShortcut
 ~~~
 
-From the checkout, this one command builds and tests the app, publishes it,
-and creates a desktop shortcut:
+The updater builds, tests, and publishes the app to `build/publish/win-x64`.
+Keep the publish folder together. Quit the app and use a clean checkout when
+rebuilding. Run [the updater](update.ps1) without `-Local` to update from
+`main`.
 
-~~~powershell
-.\update.ps1 -CreateShortcut
-~~~
-
-Run the command in native Windows PowerShell. The framework-dependent x64 app
-is published to `build/publish/win-x64` and uses the .NET 11 x64 Runtime.
-Keep the publish folder together. To update from `main`, quit the app, commit
-or stash local changes, then run [the updater](update.ps1) again.
-
-To start in the tray at sign-in, put a shortcut to the published app in
-`shell:startup` and append `--tray` to the shortcut target.
-
-## Build and run
-
-With the prerequisites above, run `.\update.ps1 -Local -NoLaunch` from a
-clean checkout to build, test, and publish that revision. To build manually
-with Visual Studio 2026:
+To build manually with Visual Studio 2026, run these commands from the repo root:
 
 ~~~powershell
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -90,10 +103,9 @@ dotnet build src/AirPods.Desktop/AirPods.Desktop.csproj -c Release
 & .\src\AirPods.Desktop\bin\Release\net11.0\AirPods.Desktop.exe
 ~~~
 
-Use the corresponding generator for Visual Studio 2027. If an existing CMake
-cache was created by a different generator, configure a fresh native build
-directory and pass its Release output as `NativeBuildDirectory` to the
-managed build.
+If an existing CMake cache was created by a different generator, configure
+a fresh native build directory and pass its Release output as
+`NativeBuildDirectory` to the managed build.
 
 To publish manually after the native Release build, run:
 
@@ -106,17 +118,22 @@ The published app requires the .NET 11 x64 Runtime. Open
 
 ### Tests
 
+From the root of a clean checkout, run the native CTest suite and desktop
+smoke test through the updater. Then run the updater helper tests:
+
 ~~~powershell
-& (Join-Path (Split-Path $cmake) 'ctest.exe') --test-dir build/native -C Release --output-on-failure
-dotnet run --project tests/desktop-smoke -c Release -- build/desktop-smoke
+.\update.ps1 -Local -NoLaunch
 .\tests\update\UpdateHelpers.Tests.ps1
 ~~~
 
-The smoke test exercises the actual window with simulated devices and saves
-screenshots. Use the [hardware acceptance checks](docs/hardware-validation.md)
-for Windows tray behavior, audible routing, and iPhone switching.
+The desktop smoke test uses simulated devices and saves screenshots. Use the
+[hardware acceptance checks](docs/hardware-validation.md) for Windows tray
+behavior, audible routing, and iPhone hand-back.
 
 ## Contributing
+
+Report bugs on the [Issues page](https://github.com/abzaf/airpods2windows/issues).
+See the [changelog](changelog.md) for release changes.
 
 See the [repository guidelines](AGENTS.md) for architecture and the PR workflow.
 Use the [hardware validation checklist](docs/hardware-validation.md) for

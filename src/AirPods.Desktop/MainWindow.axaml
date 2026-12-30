@@ -5,7 +5,7 @@
         xmlns:glass="using:LiquidGlassAvaloniaUI"
         x:Class="AirPods.Desktop.MainWindow"
         x:DataType="local:AirPodsViewModel"
-        Title="AirPods Switcher" Width="380" MinWidth="360" MaxHeight="680"
+        Title="AirPods2Windows" Width="380" MinWidth="360" MaxHeight="680"
         SizeToContent="Height" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowSurface}" Foreground="{DynamicResource MainText}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
@@ -58,7 +58,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel x:Name="WindowContent" Spacing="8" Margin="0,8,0,16">
             <Grid Margin="16,0" ColumnDefinitions="*,Auto">
-                <TextBlock Text="AirPods Switcher" FontWeight="{StaticResource EmphasisWeight}" VerticalAlignment="Center" />
+                <TextBlock Text="AirPods2Windows" FontWeight="{StaticResource EmphasisWeight}" VerticalAlignment="Center" />
                 <glass:GlassIconButton Grid.Column="1" IsSpringInteractive="False"
                                        AutomationProperties.Name="Refresh paired devices"
                                        ToolTip.Tip="Refresh paired devices" Content="↻"
