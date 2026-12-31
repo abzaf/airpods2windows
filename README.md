@@ -1,7 +1,9 @@
 # AirPods2Windows
 
-AirPods2Windows is a Windows 11 tray app that connects your AirPods Pro 3 to
-your PC and releases them so you can pick them up on your iPhone.
+AirPods2Windows is a Windows 11 tray app to switch AirPods Pro 3 between
+your iPhone and Windows PC. Connect them to your PC from the notification
+area, see battery levels, then release them so your iPhone can pick them
+back up.
 
 ![AirPods2Windows in light mode with simulated paired devices](design/refs/switcher-light.png)
 ![AirPods2Windows in dark mode with simulated paired devices](design/refs/switcher-dark.png)
@@ -141,3 +143,26 @@ and results from earlier approaches.
 ## License
 
 AirPods2Windows is licensed under [GNU GPL version 3 only](LICENSE).
+
+## FAQ
+
+**Does it work with AirPods Pro 2, AirPods Max, or other models?**
+AirPods Pro 3 is the only supported and tested model. Other paired devices
+appear in the app but are untested.
+
+**Why is battery or in-ear status sometimes missing?**
+Readings show only when the app can match Bluetooth Low Energy
+advertisements to your AirPods. If it can't match confidently, it hides the
+reading instead of guessing.
+
+**Does it auto-switch like Apple devices?**
+No. You connect and release manually from the tray. After release, your
+iPhone may reclaim them on its own if it was previously connected.
+
+**Why does Windows SmartScreen warn on install?**
+The installer isn't code-signed yet. If you downloaded it from this repo's
+Releases page, click **More info**, then **Run anyway**.
+
+**How is this different from Windows Bluetooth settings?**
+One tray click instead of digging through Settings, plus battery and in-ear
+status when available.
