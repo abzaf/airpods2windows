@@ -6,7 +6,7 @@ for current boundaries and results from earlier approaches.
 
 ## [Unreleased]
 
-Planned first prerelease: `0.1.0-alpha.1`. No release tag or package has been
+Planned first prerelease: `0.1.0-alpha`. No release tag or package has been
 published yet.
 
 ### Added

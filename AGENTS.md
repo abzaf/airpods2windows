@@ -112,7 +112,7 @@ service inventory unknown.
    `vpk pack` and test the generated Setup executable using the
    [release guide](docs/releases.md#build-and-test-the-installer).
 3. After the release PR is reviewed and merged, tag its exact `main` commit using
-   `vMAJOR.MINOR.PATCH` (or `v0.1.0-alpha.1` for the first prerelease).
+   `vMAJOR.MINOR.PATCH` (or `v0.1.0-alpha` for the first prerelease).
 4. Publish a matching GitHub Release with the changelog notes and tested Windows x64
    Velopack Setup executable, release feed, and update packages. Mark
    alpha/beta/RC builds as prereleases. Alpha builds include prereleases in

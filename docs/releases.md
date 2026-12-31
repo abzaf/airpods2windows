@@ -1,7 +1,7 @@
 # Release workflow
 
 Follow [AGENTS.md](../AGENTS.md). The initial development version is
-`0.1.0-alpha.1`; it is not a published release until its Git tag and GitHub
+`0.1.0-alpha`; it is not a published release until its Git tag and GitHub
 Release exist. The native DLL API version is independent of application SemVer.
 
 ## Develop and test
@@ -36,8 +36,8 @@ toolchain is unavailable.
   For the first prerelease, for example:
 
   ~~~powershell
-  git tag -a v0.1.0-alpha.1 <verified-main-commit> -m 'AirPods2Windows 0.1.0-alpha.1'
-  git push origin v0.1.0-alpha.1
+  git tag -a v0.1.0-alpha <verified-main-commit> -m 'AirPods2Windows 0.1.0-alpha'
+  git push origin v0.1.0-alpha
   ~~~
 
   Replace the placeholder with the verified commit; do not move or reuse tags.
@@ -60,7 +60,7 @@ quit the running app, and run:
 ~~~powershell
 .\update.ps1 -Local -NoLaunch
 
-vpk pack --packId AirPods2Windows --packVersion 0.1.0-alpha.1 `
+vpk pack --packId AirPods2Windows --packVersion 0.1.0-alpha `
   --packDir .\build\publish\win-x64 --mainExe AirPods.Desktop.exe `
   --framework net11.0-x64-runtime,vcredist145-x64 --outputDir .\build\velopack
 ~~~
